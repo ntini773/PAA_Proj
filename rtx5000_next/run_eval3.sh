@@ -21,6 +21,9 @@ STEP_SIZES=${STEP_SIZES:-"512 1024"}; REPS=${REPS:-3}; STEP_ITERS=${STEP_ITERS:-
 ROOF_SIZES=${ROOF_SIZES:-"256 512 1024"}; ROOF_ITERS=${ROOF_ITERS:-3}; STATIC_SIZES=${STATIC_SIZES:-"512 1024"}; CALIB_N=${CALIB_N:-8}
 SEEDS3=${SEEDS3:-3}; QHI=${QHI:-1024}; NQHI=${NQHI:-20}; XGPU_SIZES=${XGPU_SIZES:-"256 512"}; ATTN_SIZES=${ATTN_SIZES:-"1024"}
 PEAKS_ARGS=${PEAKS_ARGS:-}; KISO_ARGS=${KISO_ARGS:-}; TAG_SFX=${TAG_SFX:-}
+EMBEDS_Q=${EMBEDS_Q:-prompts/embeds_showcase.pt}; ATTN_BENCH_ARGS=${ATTN_BENCH_ARGS:-}   # laptop: 6-prompt embeddings, no fp32 ref
+# SKIP_FP8=1 drops the fp8 rows (RTX 5060 laptop: torchao fp8 fails with "cutlass cannot initialize"; fp8 works on the server)
+F8="fp8+compile"; [ -n "${SKIP_FP8:-}" ] && F8=""
 mkdir -p $RES/eval3/.done $RES/eval3/.fail logs/eval3
 source profiling/configs.sh
 
@@ -118,11 +121,11 @@ w201() { each_model w201_one; }
 w201_one() { $PY eval3/assume_check.py --model $1 --size $2; }
 w202() { local P="module+be=cuda_swizzled" rc=0
          for s in $ROOF_SIZES; do   # 256 px is needed by eval3/amdahl.py (attention share vs size)
-           $PY eval3/roofline_profile.py --model pixart_sigma --size $s --iters $ROOF_ITERS --variants bf16+compile fp8+compile stock+compile $P+compile \
+           $PY eval3/roofline_profile.py --model pixart_sigma --size $s --iters $ROOF_ITERS --variants bf16+compile $F8 stock+compile $P+compile \
              $P+concat+selective+trim+xcudnn+compile bf16+sage2+compile $P+concat+selective+trim+xcudnn+sage2+compile || rc=1
          done
          for p in $MODELS; do case $p in pixart_sigma:*) ;; *)
-           $PY eval3/roofline_profile.py --model ${p%%:*} --size ${p##*:} --iters $ROOF_ITERS --variants bf16+compile fp8+compile stock+compile module+compile || rc=1;; esac; done
+           $PY eval3/roofline_profile.py --model ${p%%:*} --size ${p##*:} --iters $ROOF_ITERS --variants bf16+compile $F8 stock+compile module+compile || rc=1;; esac; done
          return $rc; }
 w203() { $PY eval3/roofline_report.py; }
 # --- eval3 reviewer points 1 and 3 -----------------------------------------------------------------------------------------------
@@ -143,8 +146,8 @@ w300() { local rc=0 rep s
 w301() { local M="module+be=cuda_swizzled" S=""
          has_static $SIZE_Q && S="$M+concat+selective+trim+xcudnn+sage2+static+compile"
          # quality-relevant steps of the ladder, then leave-one-out; trim and cuDNN are near-exact, kept so the table is complete
-         $PY eval3/quality_grid.py --size $SIZE_Q --embeds prompts/embeds_showcase.pt --n-prompts $NPROMPTS --seeds $SEEDS3 --steps $STEPS \
-           --controls none --tag ladder_$SIZE_Q$TAG_SFX --variants stock w4a16 fp8+compile \
+         $PY eval3/quality_grid.py --size $SIZE_Q --embeds $EMBEDS_Q --n-prompts $NPROMPTS --seeds $SEEDS3 --steps $STEPS \
+           --controls none --tag ladder_$SIZE_Q$TAG_SFX --variants stock w4a16 $F8 \
            $M+noshare+compile $M+concat+compile $M+concat+selective+compile $M+concat+selective+trim+xcudnn+compile \
            $M+concat+selective+trim+xcudnn+sage2+compile $S \
            $M+selective+trim+xcudnn+sage2+compile $M+concat+trim+xcudnn+sage2+compile $M+concat+selective+xcudnn+sage2+compile \
@@ -157,18 +160,19 @@ w302() { $PY eval3/kernel_isolation.py $KISO_ARGS || return 1
              || echo "ncu failed (optional), see logs/eval3/W302_ncu${TAG_SFX}.err"
          else echo "ncu not found (optional)"; fi; return 0; }
 w303() { local rc=0 rep
-         $PY bench/attention_backends.py || rc=1
+         $PY bench/attention_backends.py $ATTN_BENCH_ARGS || rc=1
          for rep in $(seq 1 $REPS); do
            CONFIGS="$EVAL3_ATTN" SIZES="$ATTN_SIZES" ITERS=$STEP_ITERS bash profiling/run_step_matrix.sh || rc=1
          done; return $rc; }
 w304() { local M="module+be=cuda_swizzled" S=""
          has_static $QHI && S="$M+concat+selective+trim+xcudnn+sage2+static+compile"
-         $PY eval3/quality_grid.py --size $QHI --embeds prompts/embeds_showcase.pt --n-prompts $NQHI --seeds $SEEDS --steps $STEPS --batch 4 \
-           --controls none --tag key_$QHI$TAG_SFX --variants stock w4a16 fp8+compile bf16+sage2+compile \
+         $PY eval3/quality_grid.py --size $QHI --embeds $EMBEDS_Q --n-prompts $NQHI --seeds $SEEDS --steps $STEPS --batch 4 \
+           --controls none --tag key_$QHI$TAG_SFX --variants stock w4a16 $F8 bf16+sage2+compile \
            $M+concat+selective+trim+xcudnn+compile $M+concat+selective+trim+xcudnn+sage2+compile $S; }
+head_cfgs() { if [ -n "${SKIP_FP8:-}" ]; then echo $EVAL3_HEAD | tr ' ' '\n' | grep -v '^fp8_compile$' | tr '\n' ' '; else echo $EVAL3_HEAD; fi; }
 w305() { local rc=0 rep
          for rep in $(seq 1 $HEAD_REPS); do
-           CONFIGS="$EVAL3_HEAD" SIZES="$STEP_SIZES" ITERS=$STEP_ITERS bash profiling/run_step_matrix.sh || rc=1
+           CONFIGS="$(head_cfgs)" SIZES="$STEP_SIZES" ITERS=$STEP_ITERS bash profiling/run_step_matrix.sh || rc=1
          done; return $rc; }
 w306() { local rc=0 rep
          for rep in $(seq 1 $REPS); do

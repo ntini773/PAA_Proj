@@ -49,6 +49,8 @@ def main():
                 meas = sm.get(cls, 0.0)
                 sol = (s.get(key) or {}).get("sol_ms")
                 e = eff(sol, meas)
+                if (s.get(key) or {}).get("l2_resident"):  # DRAM floor is not a bound when the data fits in L2: show, do not judge
+                    return f"{meas:.2f} ({sol:.2f}, L2-resident)"
                 if e is not None and e > 1.02:
                     bad.append(f"{model} {size} {r['variant']} {cls}: efficiency {e:.2f} > 1")
                     return f"{meas:.2f} ({sol:.2f}, !)"

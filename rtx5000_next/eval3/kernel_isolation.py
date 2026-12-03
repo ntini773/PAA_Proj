@@ -122,7 +122,7 @@ def main():
 
     peaks_p = RESULTS / "eval3" / "peaks_sweep.json"
     roof = json.loads(peaks_p.read_text())["best"]["copy_gbs"] if peaks_p.exists() else None
-    rows, not_exact = [], []
+    rows, not_exact, torchao_mismatch = [], [], []
     for M, K, label in (QUICK if a.quick else SHAPES):
         x = torch.randn(M, K, device="cuda", dtype=BF, generator=g)
         pts = per_tensor_amax_to_scale(x.abs().max())
@@ -134,7 +134,9 @@ def main():
                 c, s = fn(x, pts)
                 row["bit_exact"] = bool(torch.equal(as_bytes(c), as_bytes(ref_c)) and torch.equal(as_bytes(s)[:as_bytes(ref_s).numel()], as_bytes(ref_s)))
                 if not row["bit_exact"]:
-                    not_exact.append(f"{name} {label}")
+                    # Only OUR kernels must match torchao eager byte for byte. torchao under torch.compile can round differently
+                    # (seen on the laptop smoke, pixart 1024 K=1152): that is a finding about torchao, recorded, not a failure.
+                    (not_exact if name.startswith("ours") else torchao_mismatch).append(f"{name} {label}")
                 ms, how = graph_ms(lambda: fn(x, pts))
                 ms_amax, how2 = graph_ms(lambda: fn(x, per_tensor_amax_to_scale(x.abs().max())))
                 row.update(quant_us=ms * 1e3, quant_gbs=ideal_q / ms / 1e6, timing=how,
@@ -147,7 +149,8 @@ def main():
             print(json.dumps({k: (round(v, 2) if isinstance(v, float) else v) for k, v in row.items()}), flush=True)
         del x
         torch.cuda.empty_cache()
-    write_json("eval3/kernel_isolation.json", dict(rows=rows, copy_roof_gbs=roof, not_bit_exact=not_exact))
+    write_json("eval3/kernel_isolation.json", dict(rows=rows, copy_roof_gbs=roof, not_bit_exact=not_exact,
+                                                   torchao_compiled_vs_eager_mismatch=torchao_mismatch))
     L = ["# Quantize kernel in isolation (one call, CUDA Graph timed)\n",
          f"Copy roof: {roof:.0f} GB/s.\n" if roof else "Copy roof: missing (run W104).\n",
          "| shape | backend | bit-exact | quantize us | GB/s | % of copy roof | amax+quantize us | timing |", "|---|---|---|---|---|---|---|---|"]
@@ -159,7 +162,11 @@ def main():
         L.append(f"| {r['shape']} | {r['backend']} | {'yes' if r['bit_exact'] else 'NO'} | {r['quant_us']:.1f} | {r['quant_gbs']:.0f} | {pct} | "
                  f"{r['amax_quant_us']:.1f} | {r['timing']} |")
     (RESULTS / "eval3" / "kernel_isolation.md").write_text("\n".join(L) + "\n")
-    print("wrote results/eval3/kernel_isolation.md; not bit-exact:", not_exact or "none")
+    if torchao_mismatch:
+        with open(RESULTS / "eval3" / "kernel_isolation.md", "a") as f:
+            f.write(f"\nFinding: torchao's own quantize under torch.compile is not bit-exact to torchao eager for: {torchao_mismatch}. "
+                    "Our kernels are compared with torchao eager.\n")
+    print("wrote results/eval3/kernel_isolation.md; ours not bit-exact:", not_exact or "none", "| torchao compiled vs eager:", torchao_mismatch or "same")
     sys.exit(1 if not_exact else 0)
 
 

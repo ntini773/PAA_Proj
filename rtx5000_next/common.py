@@ -27,6 +27,14 @@ for _p in (str(CODE), str(ROOT)):
     sys.path.insert(0, _p)
 
 
+if os.environ.get("EVAL3_GPU_MEM_FRACTION"):
+    # Laptop safety (8 GB card that may also drive the display): cap this process's CUDA allocations, so a too-large job fails
+    # with a clean OutOfMemoryError instead of starving the desktop. Set by eval3/orchestrate.py --mode laptop.
+    import torch as _torch
+    if _torch.cuda.is_available():
+        _torch.cuda.set_per_process_memory_fraction(float(os.environ["EVAL3_GPU_MEM_FRACTION"]))
+
+
 def gpu_name():
     """Name of GPU 0 if torch is already imported and CUDA is up, else None (never imports torch: CPU scripts stay light)."""
     t = sys.modules.get("torch")

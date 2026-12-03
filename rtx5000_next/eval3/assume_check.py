@@ -16,6 +16,7 @@ import argparse
 import collections
 import gc
 import json
+import os
 import pathlib
 import sys
 import traceback
@@ -139,6 +140,8 @@ def main():
                                               note="limited-interval CFG applies only with classifier-free guidance"))
 
         def p6():
+            if os.environ.get("SKIP_FP8"):  # this GPU cannot run the fp8 kernels (laptop RTX 5060); the server measures P6
+                return dict(verdict="skipped", note="SKIP_FP8 set: fp8 kernels unavailable on this GPU")
             out = {}
             for q in ("fp8", "nvfp4"):
                 r = build(a.model, a.size, 1, q)

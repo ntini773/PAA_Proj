@@ -26,6 +26,9 @@ PIX_VARIANTS = ["bf16+compile", "fp8+compile", "stock+compile", "module+be=cuda_
                 "module+be=cuda_swizzled+concat+selective+trim+xcudnn+compile", "bf16+sage2+compile",
                 "module+be=cuda_swizzled+concat+selective+trim+xcudnn+sage2+compile"]
 OTHER_VARIANTS = ["bf16+compile", "fp8+compile", "stock+compile", "module+compile"]
+if os.environ.get("SKIP_FP8"):  # laptop RTX 5060: fp8 kernels cannot initialise, the fp8 rows are not run (run_eval3.sh)
+    PIX_VARIANTS = [v for v in PIX_VARIANTS if not v.startswith("fp8")]
+    OTHER_VARIANTS = [v for v in OTHER_VARIANTS if not v.startswith("fp8")]
 
 
 def knob(name, default):
@@ -169,7 +172,8 @@ def chk(stage, k):
     if stage == "W304":
         return quality_ok(f"key_{k['qhi']}{k['sfx']}", 6)
     if stage == "W305":
-        return need_rows(config_list("EVAL3_HEAD"), k["step_sizes"], k["head_reps"])
+        head = [c for c in config_list("EVAL3_HEAD") if not (os.environ.get("SKIP_FP8") and c.startswith("fp8"))]
+        return need_rows(head, k["step_sizes"], k["head_reps"])
     if stage == "W306":
         return need_rows(config_list("EVAL3_XGPU"), k["xgpu_sizes"], k["reps"])
     if stage == "W399":
@@ -201,7 +205,7 @@ def package(sfx):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["smoke", "slot1"], default="slot1")
+    ap.add_argument("--mode", choices=["smoke", "slot1", "laptop", "laptop_smoke"], default="slot1")
     ap.add_argument("--stage", default=None, help="check one stage and exit 0/1")
     a = ap.parse_args()
     k = K()

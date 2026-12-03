@@ -38,6 +38,10 @@ STAGES = [
     ("W306", 3, 6, 2),
     ("W399", 0, 3, 2),   # verification + packaging: always runs last, reserved time
 ]
+# --reviewer: only what the Eval 2 reviewer asked for, PixArt only (short server window). W201 (premises of other models) and W305
+# (extra repeats) are left out. Point -> stages: 1 separate gains W299+W300+W302, 2 identical-graph stock W300, 3 quality W301+W304,
+# 4 attention W303, 5 other GPU W306 (+W104 roofs), 6 why 1024 is lower W202+W203.
+REVIEWER_STAGES = {"W100", "W104", "W299", "W300", "W302", "W301", "W202", "W203", "W303", "W304", "W306", "W399"}
 # MODELS: PixArt only by default. SD3.5 Medium and FLUX schnell (slow loads, adapters not yet proven on the server) are added with
 # --models for the 6 h slot, and only after a smoke run that included them.
 SMOKE_ENV = dict(EVAL3_RESULTS="results_smoke", TAG_SFX="_smoke", RUN_MODE="smoke", STEP_SIZES="256", REPS="1", STEP_ITERS="3",
@@ -45,6 +49,22 @@ SMOKE_ENV = dict(EVAL3_RESULTS="results_smoke", TAG_SFX="_smoke", RUN_MODE="smok
                  NPROMPTS="2", NQHI="2", QHI="256", SIZE_Q="256", STEPS="4", XGPU_SIZES="256", ATTN_SIZES="256",
                  PEAKS_ARGS="--quick", KISO_ARGS="--quick", MODELS="pixart_sigma:256")
 SLOT1_ENV = dict(RUN_MODE="slot1", MODELS="pixart_sigma:1024")
+# Laptop (RTX 5060, 8 GB, 14 GB RAM): PixArt at 256/512 px (roofline also 1024), its own results folder, GPU memory cap, and every
+# stage in a systemd scope with a RAM limit so an overrun kills the job, not the desktop. No clean-tree / smoke gates (development box).
+LAPTOP_ENV = dict(EVAL3_RESULTS="results_laptop", RUN_MODE="laptop", EVAL3_GPU_MEM_FRACTION="0.85", STEP_SIZES="256 512", REPS="3",
+                  STEP_ITERS="20", HEAD_REPS="2", ROOF_SIZES="256 512 1024", ROOF_ITERS="2", STATIC_SIZES="256 512",
+                  SEEDS="2", NPROMPTS="6", SEEDS3="5", SIZE_Q="512", QHI="512", NQHI="6", XGPU_SIZES="256 512", ATTN_SIZES="512 1024",
+                  MODELS="pixart_sigma:512", PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True",
+                  EMBEDS_Q="prompts/embeds_pixart.pt", ATTN_BENCH_ARGS="--skip-large-ref", SKIP_FP8="1")
+# W299 (static scales) is left out: the calibration embeddings exist only on the server (T5-XXL does not fit the laptop), and
+# calibrating on the evaluation prompts would make the static rows in-sample. Static rows are then skipped automatically.
+LAPTOP_STAGES = {"W104", "W300", "W302", "W301", "W201", "W202", "W203", "W303", "W305", "W306", "W399"}
+# Laptop smoke: the laptop profile on tiny inputs, run before the long laptop run (same stages, separate results folder).
+LAPTOP_SMOKE_ENV = dict(LAPTOP_ENV, EVAL3_RESULTS="results_laptop_smoke", TAG_SFX="_lsmoke", RUN_MODE="laptop_smoke", STEP_SIZES="256",
+                        REPS="1", STEP_ITERS="3", HEAD_REPS="1", ROOF_SIZES="256", ROOF_ITERS="1", SEEDS3="1", SEEDS="1", NPROMPTS="2",
+                        NQHI="2", QHI="256", SIZE_Q="256", STEPS="4", XGPU_SIZES="256", ATTN_SIZES="256", PEAKS_ARGS="--quick",
+                        KISO_ARGS="--quick", MODELS="pixart_sigma:256")
+LAPTOP_SCOPE =["systemd-run", "--user", "--scope", "--quiet", "-p", "MemoryMax=10G", "-p", "MemorySwapMax=2G"]
 OFFLINE = dict(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1", TOKENIZERS_PARALLELISM="false")
 RETRY_PATTERNS = ("OutOfMemoryError", "CUDA out of memory", "CUDA error", "CUBLAS_STATUS", "cudaErrorLaunchFailure")
 
@@ -69,9 +89,9 @@ def gpu_users():
 
 
 class Run:
-    def __init__(self, mode, hours, dry, models=None):
-        self.mode, self.dry = mode, dry
-        self.env = dict(os.environ, **OFFLINE, **(SMOKE_ENV if mode == "smoke" else SLOT1_ENV))
+    def __init__(self, mode, hours, dry, models=None, resume=False, reviewer=False):
+        self.mode, self.dry, self.resume, self.reviewer = mode, dry, resume, reviewer
+        self.env = dict(os.environ, **OFFLINE, **{"smoke": SMOKE_ENV, "slot1": SLOT1_ENV, "laptop": LAPTOP_ENV, "laptop_smoke": LAPTOP_SMOKE_ENV}[mode])
         if models:
             self.env["MODELS"] = models
         self.warnings = []
@@ -154,7 +174,10 @@ class Run:
             (self.e3 / m / sid).unlink(missing_ok=True)
         timeout = max(2 * est, est + 10) * 60
         t0 = time.time()
-        p = subprocess.Popen(["bash", "run_eval3.sh", "--only", sid], cwd=ROOT, env=self.env, start_new_session=True,
+        cmd = ["bash", "run_eval3.sh", "--only", sid]
+        if self.mode.startswith("laptop"):
+            cmd = LAPTOP_SCOPE + cmd
+        p = subprocess.Popen(cmd, cwd=ROOT, env=self.env, start_new_session=True,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
             out, _ = p.communicate(timeout=timeout)
@@ -178,8 +201,13 @@ class Run:
         return "PASS", minutes, "", tail
 
     def main(self):
-        est_col = 2 if self.mode == "slot1" else 3
-        sched = [(s[0], s[1], s[est_col]) for s in STAGES]
+        if self.mode == "laptop":  # the laptop GPU is about 3-4x slower than the server; same order, laptop subset
+            sched = [(s[0], s[1], 4 * s[2]) for s in STAGES if s[0] in LAPTOP_STAGES]
+        elif self.mode == "laptop_smoke":
+            sched = [(s[0], s[1], 3 * s[3]) for s in STAGES if s[0] in LAPTOP_STAGES]
+        else:
+            est_col = 2 if self.mode == "slot1" else 3
+            sched = [(s[0], s[1], s[est_col]) for s in STAGES if not self.reviewer or s[0] in REVIEWER_STAGES]
         reserve = sched[-1][2] + 3
         if self.dry:
             t = 0.0
@@ -202,11 +230,25 @@ class Run:
             self.write_status(final=True)
             print("ABORT:", self.abort, flush=True)
             return 2
-        self.write_meta()
+        # --resume: a run that died (laptop slept, reboot, app crash) continues where it stopped. Stages that PASSED in the previous
+        # STATUS.json of the same mode are kept, CLEAN_SINCE is kept (so their step rows still count), the rest runs again.
+        done_before = {}
+        st_p = self.e3 / "STATUS.json"
+        if self.resume and st_p.exists() and (self.e3 / "CLEAN_SINCE").exists():
+            prev = json.loads(st_p.read_text())
+            if prev.get("mode") == self.mode:
+                done_before = {r["id"]: r for r in prev.get("stages", []) if r.get("status") == "PASS"}
+            print(f"resume: keeping {sorted(done_before)} from the run started {prev.get('start')}", flush=True)
+        if not done_before:
+            self.write_meta()
         self.write_status()
         for sid, prio, est in sched:
             row = dict(id=sid, prio=prio, est=est)
             self.rows.append(row)
+            if sid in done_before and sid != "W399":
+                row.update(status="PASS", minutes=done_before[sid].get("minutes"), note="kept from the interrupted run (--resume)")
+                self.write_status()
+                continue
             left = (self.deadline - now()).total_seconds() / 60
             if sid != "W399" and est > left - reserve:
                 row.update(status="SKIPPED", note=f"time: {left:.0f} min left, needs {est} + {reserve} reserved")
@@ -234,13 +276,15 @@ class Run:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["smoke", "slot1"], required=True)
+    ap.add_argument("--mode", choices=["smoke", "slot1", "laptop", "laptop_smoke"], required=True)
     ap.add_argument("--hours", type=float, default=None, help="time budget from now (default: smoke 1.0, slot1 4.8)")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--models", default=None, help='override MODELS, e.g. "pixart_sigma:1024 sd35_medium:1024 flux_schnell:1024"')
+    ap.add_argument("--resume", action="store_true", help="keep stages that passed in the interrupted run of the same mode")
+    ap.add_argument("--reviewer", action="store_true", help="only the stages that answer the Eval 2 reviewer (smoke and slot1)")
     a = ap.parse_args()
     hours = a.hours if a.hours is not None else (1.0 if a.mode == "smoke" else 4.8)
-    sys.exit(Run(a.mode, hours, a.dry_run, a.models).main())
+    sys.exit(Run(a.mode, hours, a.dry_run, a.models, a.resume, a.reviewer).main())
 
 
 if __name__ == "__main__":

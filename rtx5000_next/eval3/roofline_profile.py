@@ -208,7 +208,12 @@ def sol(peaks, fp4_gemms, bf16_gemms, attns, base, mods, quant_sites):
         out["attention"] = None
     if base in ("stock", "module") and quant_sites:
         qb = sum(cnt * m * k * (2 + FP4_B) for (m, k), cnt in collections.Counter(quant_sites).items())
-        out["quant_floor"] = dict(sol_ms=qb / bw * 1e3, gbyte=qb / 1e9, with_amax_pass_ms=(qb + sum(cnt * m * k * 2 for (m, k), cnt in collections.Counter(quant_sites).items())) / bw * 1e3)
+        # The floor assumes every byte goes to DRAM. When one call's input (bf16 x) fits in L2, the producer's output is still in L2
+        # and the kernel can beat the DRAM floor (seen at 256 px on the laptop). Then the floor is not a bound: mark it, do not flag it.
+        l2 = torch.cuda.get_device_properties(0).L2_cache_size if torch.cuda.is_available() else 0
+        l2_resident = bool(l2) and max(m * k * 2 for (m, k) in quant_sites) < l2
+        out["quant_floor"] = dict(sol_ms=qb / bw * 1e3, gbyte=qb / 1e9, l2_resident=l2_resident, l2_bytes=l2,
+                                  with_amax_pass_ms=(qb + sum(cnt * m * k * 2 for (m, k), cnt in collections.Counter(quant_sites).items())) / bw * 1e3)
     else:
         out["quant_floor"] = None
     return out
@@ -276,6 +281,8 @@ def run_one(model, size, variant, iters):
     flags = []
     cls_sum = prof["sum_ms"]
     for key, cls in (("gemm", "gemm"), ("attention", "attention"), ("quant_floor", "our_quant")):
+        if s.get(key) and s[key].get("l2_resident"):
+            continue  # DRAM floor is not a bound for L2-resident data (see sol())
         if s.get(key) and cls_sum.get(cls, 0) > 0 and cls_sum[cls] < s[key]["sol_ms"] * 0.98:
             flags.append(f"ROOF_VIOLATION {key}: measured {cls_sum[cls]:.2f} ms < SoL {s[key]['sol_ms']:.2f} ms")
     modeled = sum(v["sol_ms"] for v in (s["gemm"], s["attention"], s["quant_floor"]) if v)
