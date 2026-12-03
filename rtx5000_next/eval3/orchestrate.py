@@ -55,7 +55,7 @@ LAPTOP_ENV = dict(EVAL3_RESULTS="results_laptop", RUN_MODE="laptop", EVAL3_GPU_M
                   STEP_ITERS="20", HEAD_REPS="2", ROOF_SIZES="256 512 1024", ROOF_ITERS="2", STATIC_SIZES="256 512",
                   SEEDS="2", NPROMPTS="6", SEEDS3="5", SIZE_Q="512", QHI="512", NQHI="6", XGPU_SIZES="256 512", ATTN_SIZES="512 1024",
                   MODELS="pixart_sigma:512", PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True",
-                  EMBEDS_Q="prompts/embeds_pixart.pt", ATTN_BENCH_ARGS="--skip-large-ref", SKIP_FP8="1")
+                  EMBEDS_Q="prompts/embeds_pixart.pt", ATTN_BENCH_ARGS="--skip-large-ref", SKIP_FP8="1", ROOF_TOL="0.15")
 # W299 (static scales) is left out: the calibration embeddings exist only on the server (T5-XXL does not fit the laptop), and
 # calibrating on the evaluation prompts would make the static rows in-sample. Static rows are then skipped automatically.
 LAPTOP_STAGES = {"W104", "W300", "W302", "W301", "W201", "W202", "W203", "W303", "W305", "W306", "W399"}

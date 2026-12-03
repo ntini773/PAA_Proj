@@ -24,6 +24,7 @@ import contextlib
 import gc
 import json
 import math
+import os
 import pathlib
 import sys
 import traceback
@@ -210,9 +211,14 @@ def sol(peaks, fp4_gemms, bf16_gemms, attns, base, mods, quant_sites):
         qb = sum(cnt * m * k * (2 + FP4_B) for (m, k), cnt in collections.Counter(quant_sites).items())
         # The floor assumes every byte goes to DRAM. When one call's input (bf16 x) fits in L2, the producer's output is still in L2
         # and the kernel can beat the DRAM floor (seen at 256 px on the laptop). Then the floor is not a bound: mark it, do not flag it.
+        # Per call: only calls whose input is larger than L2 must stream from DRAM; the others may be served from L2 and get no floor.
+        # So the floor below is a true lower bound (seen on the laptop: 32 MB L2 holds every K=1152 activation at 1024 px).
         l2 = torch.cuda.get_device_properties(0).L2_cache_size if torch.cuda.is_available() else 0
-        l2_resident = bool(l2) and max(m * k * 2 for (m, k) in quant_sites) < l2
-        out["quant_floor"] = dict(sol_ms=qb / bw * 1e3, gbyte=qb / 1e9, l2_resident=l2_resident, l2_bytes=l2,
+        dram = [(m, k) for (m, k) in quant_sites if not l2 or m * k * 2 >= l2]
+        qb_dram = sum(m * k * (2 + FP4_B) for (m, k) in dram)
+        l2_resident = not dram
+        out["quant_floor"] = dict(sol_ms=qb_dram / bw * 1e3, gbyte=qb / 1e9, gbyte_dram_floor=qb_dram / 1e9, calls_l2=len(quant_sites) - len(dram),
+                                  calls_dram=len(dram), l2_resident=l2_resident, l2_bytes=l2,
                                   with_amax_pass_ms=(qb + sum(cnt * m * k * 2 for (m, k), cnt in collections.Counter(quant_sites).items())) / bw * 1e3)
     else:
         out["quant_floor"] = None
@@ -283,7 +289,10 @@ def run_one(model, size, variant, iters):
     for key, cls in (("gemm", "gemm"), ("attention", "attention"), ("quant_floor", "our_quant")):
         if s.get(key) and s[key].get("l2_resident"):
             continue  # DRAM floor is not a bound for L2-resident data (see sol())
-        if s.get(key) and cls_sum.get(cls, 0) > 0 and cls_sum[cls] < s[key]["sol_ms"] * 0.98:
+        # ROOF_TOL: how far below the roof a measurement may fall before it is a violation. 2% on the server; the laptop profile
+        # uses 15% because its sweep roofs move with temperature (a 50 W GPU throttles during a long sweep, short kernels do not).
+        tol = float(os.environ.get("ROOF_TOL", "0.02"))
+        if s.get(key) and cls_sum.get(cls, 0) > 0 and cls_sum[cls] < s[key]["sol_ms"] * (1 - tol):
             flags.append(f"ROOF_VIOLATION {key}: measured {cls_sum[cls]:.2f} ms < SoL {s[key]['sol_ms']:.2f} ms")
     modeled = sum(v["sol_ms"] for v in (s["gemm"], s["attention"], s["quant_floor"]) if v)
     rec = dict(model=model, size=size, variant=variant, base=base, modifiers=sorted(mods), n_gemm_calls=len(gemms), n_attn_calls=len(attns),

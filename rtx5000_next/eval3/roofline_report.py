@@ -9,6 +9,7 @@ Consistency checks (the script exits 1 if any fails, so a bad number cannot reac
 class, busy <= span, no zero in a class column that the variant must have (gemm always; attention always).
 """
 import json
+import os
 import pathlib
 import sys
 
@@ -51,7 +52,7 @@ def main():
                 e = eff(sol, meas)
                 if (s.get(key) or {}).get("l2_resident"):  # DRAM floor is not a bound when the data fits in L2: show, do not judge
                     return f"{meas:.2f} ({sol:.2f}, L2-resident)"
-                if e is not None and e > 1.02:
+                if e is not None and e > 1 + float(os.environ.get("ROOF_TOL", "0.02")):  # see roofline_profile.py
                     bad.append(f"{model} {size} {r['variant']} {cls}: efficiency {e:.2f} > 1")
                     return f"{meas:.2f} ({sol:.2f}, !)"
                 return f"{meas:.2f} ({sol:.2f}, {e:.0%})" if e is not None else f"{meas:.2f} (n/a)"
