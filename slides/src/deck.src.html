@@ -1,0 +1,1510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evaluation 3 Deck</title>
+<!--FONTS-->
+<style>
+/* ===== Theme tokens (PPT_STYLING.md §2) ===== */
+:root{
+  --ink:#0E1A3A; --body:#42506B; --muted:#5B6785; --faint:#6B7690;
+  --bg-a:#F4F6FA; --bg-b:#E6EEFB; --card:#FDFDFE; --line:#DCE2EE; --dark-a:#0E1A3A; --dark-glow:#21418A;
+  --accent:#F28C28; --accent-deep:#B85C0A; --accent-on-dark:#FFC078; --accent-pale:#FCE6CF;
+  --blue:#1F4FA8; --blue-mid:#2A63C9; --blue-pale:#E4ECFA; --blue-soft:#9DB3DC;
+  --ok:#0E7C61; --ok-pale:#DDF1EA; --ok-on-dark:#5FDDB2;
+  --bad:#C93C3C; --bad-pale:#FBE6E4; --bad-on-dark:#FF8A80;
+  --alt:#6B4BB8; --alt-pale:#ECE6F8; --alt-on-dark:#B9A2FF;
+  --glue:#8A94AA; --glue-pale:#EEF1F6;
+  --ease:cubic-bezier(.22,.9,.3,1);
+  --f-disp:'Sora',system-ui,sans-serif; --f-body:'IBM Plex Sans',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#070c1b;overflow:hidden;font-family:var(--f-body);color:var(--body)}
+#wrap{position:fixed;inset:0}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;border-radius:6px;box-shadow:0 20px 80px rgba(0,0,0,.55);overflow:hidden;background:var(--bg-a)}
+
+/* ===== Slides + cross-fade (§3) ===== */
+.slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s ease;overflow:hidden}
+.slide.active{opacity:1;visibility:visible;z-index:2}
+.slide.leaving{opacity:0;visibility:visible;z-index:1}
+.instant,.instant *{transition:none!important;animation:none!important}
+.slide.light{background:linear-gradient(160deg,var(--bg-a),var(--bg-b))}
+.slide.dark{background:radial-gradient(1300px 800px at 82% 115%,var(--dark-glow),var(--dark-a) 62%);color:#C9D3EA}
+.slide.dark::before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(157,179,220,.16) 1.4px,transparent 1.6px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 50%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse at 50% 50%,#000 30%,transparent 75%);pointer-events:none}
+/* ambient glow; no blur filter (the gradients are soft already; a blurred full-stage layer made cross-fades drop frames) */
+.slide::after{content:"";position:absolute;inset:-15%;pointer-events:none;z-index:0;
+  background:radial-gradient(600px 420px at 18% 12%,rgba(42,99,201,.12),transparent 70%),radial-gradient(640px 460px at 86% 88%,rgba(242,140,40,.11),transparent 70%);
+  animation:drift 26s ease-in-out infinite alternate;animation-play-state:paused;will-change:transform}
+.slide.active::after{animation-play-state:running}
+.slide.leaving::after{display:none}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,-50px) scale(1.14)}}
+.slide>*{position:relative;z-index:1}
+.slide .abs{position:absolute}
+
+/* header */
+.hd{position:absolute;left:120px;top:72px;width:1500px;z-index:3}
+.eyebrow{font:600 22px/1 var(--f-body);letter-spacing:3.5px;text-transform:uppercase;color:var(--accent-deep);margin-bottom:16px}
+.dark .eyebrow{color:var(--accent-on-dark)}
+h1{font:700 132px/1.02 var(--f-disp);color:#fff;letter-spacing:-2px}
+h2{font:700 56px/1.1 var(--f-disp);color:var(--ink);letter-spacing:-.8px}
+.dark h2{color:#fff}
+.sub{font:400 28px/1.4 var(--f-body);color:var(--muted);margin-top:14px}
+.dark .sub{color:#AEBBD8}
+.slide.active .hd>*{animation:hdin .55s var(--ease) both}
+.slide.active .hd>*:nth-child(2){animation-delay:.08s}
+.slide.active .hd>*:nth-child(3){animation-delay:.16s}
+@keyframes hdin{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+b{color:var(--ink);font-weight:600}
+.dark b{color:#fff}
+.acc{color:var(--accent-deep);font-weight:600}.okc{color:var(--ok);font-weight:600}.badc{color:var(--bad);font-weight:600}.bluec{color:var(--blue);font-weight:600}
+.mono{font-family:var(--f-mono)}
+
+/* ===== Steps (§4) ===== */
+[data-s]{transition:opacity .55s ease,transform .65s var(--ease);will-change:opacity,transform}
+[data-s]:not(.on){opacity:0;transform:translateY(26px);pointer-events:none}
+[data-s].from-left:not(.on){transform:translateX(-50px)}
+[data-s].from-right:not(.on){transform:translateX(50px)}
+[data-s].pop:not(.on){transform:scale(.86)}
+[data-s].fade:not(.on){transform:none}
+[data-h]{transition:opacity .45s ease}[data-h].off{opacity:0;pointer-events:none}
+
+/* components */
+.card{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 12px 34px rgba(14,26,58,.07)}
+.dark .card{background:rgba(255,255,255,.05);border-color:rgba(157,179,220,.22);box-shadow:none}
+.tag{display:inline-block;font:600 19px/1 var(--f-mono);text-transform:uppercase;letter-spacing:1px;padding:9px 15px;border-radius:999px;background:var(--blue-pale);color:var(--blue)}
+.tag.acc{background:var(--accent-pale);color:var(--accent-deep)}.tag.ok{background:var(--ok-pale);color:var(--ok)}.tag.bad{background:var(--bad-pale);color:var(--bad)}
+.chip{display:inline-block;font:500 21px/1 var(--f-body);padding:10px 18px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;transition:background .3s,border-color .3s,color .3s}
+.chip.cur{background:var(--ink);border-color:var(--ink);color:#fff}
+.take{position:absolute;left:120px;width:1560px;background:#fff;border-left:6px solid var(--accent);border-radius:6px 14px 14px 6px;padding:16px 26px;font:400 27px/1.35 var(--f-body);color:var(--body);box-shadow:0 8px 22px rgba(14,26,58,.06)}
+.stat .n{font:700 80px/1 var(--f-disp);color:#fff}
+.stat .n i{font-style:normal;color:var(--accent-on-dark)}
+.stat .c{font:400 24px/1.3 var(--f-body);color:#AEBBD8;margin-top:10px}
+.src{position:absolute;left:120px;bottom:60px;font:400 20px/1.3 var(--f-body);color:var(--faint);z-index:3}
+.dark .src{color:#7F8CA8}
+.capline{position:absolute;left:120px;width:1560px;display:flex;gap:18px;align-items:center;font:500 27px/1.35 var(--f-body);color:var(--ink)}
+.capline .tag{flex:none}
+
+/* chrome */
+#chrome{position:absolute;inset:0;pointer-events:none;z-index:50}
+#bar{position:absolute;left:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--blue-mid),var(--accent));width:0;transition:width .5s var(--ease)}
+#count{position:absolute;right:44px;bottom:22px;font:500 20px/1 var(--f-mono);color:var(--faint);pointer-events:auto;cursor:default;user-select:none}
+#count.dk{color:#7F8CA8}
+#clock{position:absolute;right:180px;bottom:22px;font:500 20px/1 var(--f-mono);color:var(--faint);display:none}
+#track{position:absolute;right:44px;top:34px;display:flex;gap:8px;pointer-events:auto}
+#track span{font:600 17px/1 var(--f-body);padding:8px 12px;border-radius:999px;background:rgba(14,26,58,.06);color:var(--faint);cursor:pointer;transition:all .4s var(--ease);white-space:nowrap}
+#track span.done{background:var(--ink);color:#fff}
+#track span.on{background:var(--accent-pale);color:var(--accent-deep)}
+#track.dk span{background:rgba(255,255,255,.08);color:#9DB3DC}#track.dk span.done{background:#9DB3DC;color:var(--ink)}#track.dk span.on{background:rgba(255,192,120,.18);color:var(--accent-on-dark)}
+#ov{position:fixed;inset:0;background:rgba(7,12,27,.94);display:none;z-index:100;padding:60px;overflow:auto}
+#ov.show{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;align-content:start}
+#ov div{background:#13204a;border:1px solid #2a3b6e;border-radius:14px;padding:22px;color:#cfd8ee;font:500 20px/1.3 var(--f-body);cursor:pointer}
+#ov div b{display:block;color:var(--accent-on-dark);font:600 15px/1 var(--f-mono);margin-bottom:8px}
+#ov div.cur{border-color:var(--accent)}
+#black{position:fixed;inset:0;background:#000;display:none;z-index:120}
+.notes{display:none}
+#pnotes{display:none}
+body.presenter #pnotes{display:block;position:fixed;left:0;right:0;bottom:0;height:34vh;background:#0b1430;color:#dfe6f7;font:400 22px/1.45 var(--f-body);padding:22px 34px;overflow:auto;z-index:90;border-top:2px solid var(--accent)}
+body.presenter #pnotes h4{font:600 16px/1 var(--f-mono);color:var(--accent-on-dark);margin-bottom:10px}
+
+/* player (§5.4) */
+.player{display:flex;align-items:center;gap:14px;font:500 19px/1 var(--f-mono);color:var(--muted)}
+.player button{font:600 19px/1 var(--f-body);border-radius:999px;padding:10px 20px;cursor:pointer;border:1.5px solid var(--ink)}
+.player .pp{background:var(--ink);color:#fff}.player .rp{background:#fff;color:var(--ink)}
+.player input{width:360px;accent-color:var(--accent)}
+.player .ro{min-width:150px;color:var(--ink)}
+
+/* ===== SVG vocabulary (§5.1) ===== */
+svg text{font-family:var(--f-body);fill:var(--ink)}
+svg .mono{font-family:var(--f-mono)}
+.node rect,.node .shape{transition:fill .4s,stroke .4s}
+.node{transition:opacity .5s ease}
+.node.dim{opacity:.2}
+.lin rect{fill:var(--accent-pale);stroke:var(--accent);stroke-width:2}
+.glue rect{fill:var(--glue-pale);stroke:var(--glue);stroke-width:1.5}
+.att rect{fill:var(--blue-pale);stroke:var(--blue-mid);stroke-width:2}
+.keep rect{fill:var(--ok-pale)!important;stroke:var(--ok)!important}
+.qold rect{fill:#D5DCEA;stroke:var(--glue);stroke-width:1.5}.qold text{fill:var(--ink)}
+.qnew rect{fill:var(--accent);stroke:var(--accent-deep);stroke-width:1.5}.qnew text{fill:#fff;font-weight:600}
+.edge{fill:none;stroke:var(--blue-soft);stroke-width:2.5;marker-end:url(#arr)}
+.region{fill:rgba(255,255,255,.6);stroke:var(--line);stroke-width:1.5;transition:opacity .5s ease}
+.pill rect{fill:var(--ok)}.pill text{fill:#fff;font:600 19px var(--f-mono)}
+.pill.costly rect{fill:var(--bad)}
+/* swap recipe §5.5 A: old leaves upward, new pops in with a ring */
+.swp{transition:opacity .45s ease,transform .65s var(--ease);transform-box:fill-box;transform-origin:center}
+.swp.out{opacity:0;transform:translateY(-22px) scale(.92)}
+.swp.in{opacity:1;transform:none}
+.swp.wait{opacity:0;transform:scale(.8)}
+@keyframes flashS{0%{stroke-width:9;stroke:var(--ok)}100%{stroke-width:2}}
+/* block-flow slide: parts of a block are idle, 'fire' (data moving through them) or 'done' */
+@keyframes dash{to{stroke-dashoffset:-20}}
+.blkbox{transition:stroke .4s,stroke-width .4s,fill .4s}
+.net line{stroke:var(--accent);stroke-width:1.6;opacity:.22;transition:opacity .3s}
+.net circle{fill:#fff;stroke:var(--accent-deep);stroke-width:2;transition:fill .3s}
+.net.fire line{opacity:1;stroke-width:2.2;stroke-dasharray:5 5;animation:dash .6s linear infinite}
+.net.done line{opacity:.55}
+.net.fire circle,.net.done circle{fill:var(--accent)}
+.net circle.off,.net.fire circle.off,.net.done circle.off{fill:#fff;stroke:var(--glue)}
+.mc rect{opacity:.15;transition:opacity .35s}
+.mc.fire rect,.mc.done rect{opacity:var(--o,1)}
+.amap rect{opacity:.06;transition:opacity .3s}
+.amap.fire rect,.amap.done rect{opacity:var(--o)}
+.alines line{opacity:.15;stroke-width:1.5;transition:opacity .5s,stroke-width .6s}
+.alines.fire line,.alines.done line{opacity:.9;stroke-width:var(--w)}
+.sfx{transition:opacity .5s}
+.swp.in.fresh rect{animation:flashS .9s var(--ease)}
+.tok{transition:opacity .5s ease}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{html,body{overflow:visible;background:#fff}#wrap{position:static}#stage{transform:none!important;position:relative}.slide{position:relative;opacity:1;visibility:visible;page-break-after:always;height:1080px}#chrome{display:none}}
+
+/* ===== slide-specific ===== */
+#title canvas{position:absolute;inset:0;z-index:0}
+#title .hd{top:250px;width:1060px}
+#title .stats{position:absolute;left:120px;top:720px;display:flex;gap:80px;z-index:3}
+/* recap */
+.story{position:absolute;left:120px;top:300px;width:1680px;display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+.story .card{position:relative;padding:30px 32px;min-height:380px}
+.story h3{font:700 34px/1.15 var(--f-disp);color:var(--ink);margin:14px 0 14px}
+.story p{font:400 27px/1.42 var(--f-body)}
+.qs{position:absolute;left:120px;top:760px;width:1680px}
+.qs .lbl{font:600 26px/1 var(--f-disp);color:var(--ink);margin-bottom:16px}
+.qs .row{display:flex;gap:14px;flex-wrap:wrap}
+.qs .row span{font:500 23px/1 var(--f-body);padding:13px 18px;border-radius:14px;background:#fff;border:1.5px solid var(--accent);color:var(--ink)}
+.qs .row span i{font:600 19px var(--f-mono);font-style:normal;color:var(--accent-deep);margin-right:8px}
+/* literature: figure cards */
+.lgrid{position:absolute;left:120px;top:260px;width:1680px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.lcard{display:flex;gap:20px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:22px;padding:20px 22px;min-height:250px;box-shadow:0 12px 34px rgba(14,26,58,.07)}
+.lcard svg{flex:none;width:170px;height:125px;border-radius:14px;background:var(--bg-a)}
+.lt{font:700 25px/1.2 var(--f-disp);color:var(--ink)}
+.lt .yr{display:block;font:500 19px var(--f-mono);color:var(--faint);margin-top:4px}
+.li{font:400 22px/1.35 var(--f-body);margin:10px 0 12px}
+.role{display:inline-block;font:600 19px/1 var(--f-mono);padding:8px 12px;border-radius:999px;text-transform:uppercase;letter-spacing:.5px}
+.r-acc{background:var(--blue-pale);color:var(--blue)}.r-alt{background:var(--alt-pale);color:var(--alt)}.r-base{background:var(--accent-pale);color:var(--accent-deep)}
+.r-ok{background:var(--ok-pale);color:var(--ok)}.r-no{background:var(--glue-pale);color:var(--muted)}
+.ours{position:absolute;left:120px;top:840px;width:1680px;display:flex;gap:20px;align-items:center;background:#fff;border:2.5px solid var(--accent);border-radius:20px;padding:22px 28px;font:400 26px/1.35 var(--f-body)}
+.ours .tag{flex:none}
+/* block flow + architecture scenes */
+.scene{position:absolute;left:120px;width:1680px}
+.formula{font:600 30px/1.2 var(--f-mono);color:var(--ink)}
+.formula .k{color:var(--accent-deep)}
+/* linear math, reached by zooming into FFN W₁ */
+#linear .mini{position:absolute;left:120px;top:250px;transform-origin:1455px 262px;transition:transform .9s var(--ease),opacity .7s ease}
+#linear .mini.zoom{transform:scale(6);opacity:0;pointer-events:none}
+#lcard{transform-origin:1455px 262px;transition:transform .9s var(--ease),opacity .6s ease .2s}
+#lcard.small{transform:scale(.1);opacity:0}
+#lcard .crumb{position:absolute;right:40px;bottom:22px;font:500 21px var(--f-body);color:var(--muted)}   /* bottom row: never shares a line with the formula */
+#lcard .crumb b{color:var(--accent-deep)}
+@keyframes pulseS{50%{stroke-width:9}}
+.hotlin{animation:pulseS 1.2s ease-in-out infinite}
+.codes{display:flex;gap:6px;align-items:center;justify-content:center}
+.codes span{width:58px;height:58px;border-radius:9px;background:var(--accent-pale);border:2px solid var(--accent);display:grid;place-items:center;font:600 26px var(--f-mono);color:var(--accent-deep);transition:opacity .4s ease,transform .5s var(--ease)}
+.codes span.sc{width:auto;padding:0 16px;background:var(--blue-pale);border-color:var(--blue-mid);color:var(--blue);margin-left:16px;font-size:22px}
+.codes span:not(.on){opacity:0;transform:translateY(14px)}
+/* port */
+.mcards{position:absolute;left:120px;top:260px;width:1680px;display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+.mcards .card{position:relative;padding:20px 28px;min-height:260px}
+.mcards h3{font:700 32px/1.1 var(--f-disp);color:var(--ink)}
+.mcards .k{font:500 22px var(--f-mono);color:var(--muted);margin:6px 0 10px}
+.mcards .big{font:700 46px/1 var(--f-disp);color:var(--ok);margin-top:10px}
+.mcards .big small{font:500 22px var(--f-body);color:var(--muted);margin-left:8px}
+.mcards p{font:400 23px/1.35 var(--f-body);margin-top:10px}
+.lev{position:absolute;left:120px;top:560px;width:1680px;border-collapse:collapse;font:500 25px/1.2 var(--f-body);color:var(--ink);background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 12px 34px rgba(14,26,58,.07)}
+.lev th{font:600 19px/1.2 var(--f-mono);color:var(--faint);text-transform:uppercase;padding:14px 10px;text-align:center;background:var(--glue-pale)}
+.lev th:first-child,.lev td:first-child{text-align:left;padding-left:26px}
+.lev td{padding:11px 10px;border-top:1px solid var(--line);text-align:center}
+.y{color:var(--ok);font-weight:700}.n{color:var(--bad);font-weight:700}.u{color:var(--faint)}
+/* race */
+/* race: the progress track is the main visual; speed text sits under it */
+#race .rc{left:120px;top:236px;width:1680px;height:610px;padding:14px 26px}
+.lane{position:absolute;left:26px;width:1628px;height:180px;display:flex;align-items:center}
+.lane .nm{width:200px;flex:none}
+.lane .nm b{display:block;font:700 28px/1.15 var(--f-disp)}
+.lane .sq{width:130px;height:130px;border-radius:14px;overflow:hidden;flex:none;position:relative;border:2px solid var(--line)}
+.lane .sq.out{width:176px;height:176px}
+.lane .sq img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lane .trk{flex:none;width:800px;margin:0 26px;position:relative;height:130px}
+.lane .bar{position:absolute;left:0;right:0;top:62px;height:30px;border-radius:15px;background:var(--glue-pale);overflow:hidden;box-shadow:inset 0 0 0 1.5px var(--line)}
+.lane .bar div{height:100%;transform-origin:left;transform:scaleX(0);border-radius:15px;background:var(--accent)}
+.lane.l0 .bar div{background:var(--blue-mid)}.lane.l1 .bar div{background:var(--glue)}
+.lane .ticks{position:absolute;left:0;right:0;top:62px;height:30px;display:flex;pointer-events:none}
+.lane .ticks i{flex:1;border-right:2px solid rgba(255,255,255,.85)}
+.lane .ticks i:last-child{border-right:none}
+.lane .run{position:absolute;top:8px;left:0;font-size:48px;line-height:1}
+.lane .spd{position:absolute;left:0;top:102px;font:500 21px var(--f-mono);color:var(--muted)}
+.lane .spd b{font:700 22px var(--f-mono);color:var(--ink)}
+.lane .meta{flex:none;margin-left:24px;width:240px;font:500 20px/1.4 var(--f-mono);color:var(--muted)}
+.lane .meta b{display:block;font:700 40px var(--f-disp);color:var(--ink)}
+.lane .badge{display:inline-block;margin-top:6px;font:700 22px var(--f-mono);padding:7px 14px;border-radius:999px;background:var(--ok-pale);color:var(--ok);opacity:0;transform:scale(.8);transition:opacity .4s,transform .5s var(--ease)}
+.lane .badge.show{opacity:1;transform:none}
+#race .ctl{position:absolute;left:26px;bottom:12px;right:26px;display:flex;justify-content:space-between;align-items:center}
+#race .slot{left:120px;top:858px;width:1680px;height:162px;padding:8px 26px}
+/* flash vs Sage2 */
+#attn .amath{position:absolute;left:120px;top:842px;width:1680px}
+#attn .hd{width:1680px}   /* keeps the long title on one line, clear of the diagram at y 236 */
+.half{transform:scaleX(.89);transform-box:fill-box;transform-origin:left}   /* Sage2 row bytes 128 vs flash 144: 8-bit but padded to d = 128 */
+.hw{transition:transform .7s var(--ease)}
+/* gallery */
+#gal .gg{position:absolute;left:120px;top:236px;width:1140px}
+.grow{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.grow .gl{width:250px;flex:none}
+.grow .gl b{display:block;font:700 24px/1.15 var(--f-disp);color:var(--ink)}
+.grow .gl span{display:block;font:500 20px/1.35 var(--f-mono);color:var(--muted)}
+.grow .gl .sp{height:10px;border-radius:5px;margin-top:6px;background:var(--accent)}
+.grow img{width:166px;height:166px;border-radius:12px;border:2px solid var(--line);object-fit:cover}
+.grow.ref img{border-color:var(--blue-soft)}
+#gal .gp{left:1290px;top:236px;width:510px;height:740px;padding:18px 20px}
+#gal .bigcmp{left:120px;top:236px;width:1680px;height:740px;padding:26px 30px;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:22px;align-content:start}
+.bigcmp figure{margin:0}
+.bigcmp img{width:100%;aspect-ratio:1;border-radius:14px;border:2px solid var(--line);display:block}
+.bigcmp figcaption{font:600 23px/1.3 var(--f-body);color:var(--ink);margin-bottom:10px;height:62px}
+.bigcmp figcaption span{display:block;font:500 20px var(--f-mono);color:var(--muted)}
+.bigcmp .note{grid-column:1/-1;font:400 25px/1.4 var(--f-body);margin-top:6px}
+/* roofline */
+#roof .rl{left:120px;top:250px;width:1080px;height:730px;padding:14px 18px}
+#roof .rr{position:absolute;left:1230px;top:250px;width:570px}
+.rstep{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:14px;font:400 24px/1.35 var(--f-body);transition:opacity .5s,border-color .4s,background .4s,transform .6s var(--ease)}
+.rstep b{font-weight:700}
+.rstep.cur{border-color:var(--accent);background:#FFF8F0}
+.rstep:not(.on){opacity:0;transform:translateY(20px)}
+.rstep.past{opacity:.55}
+/* answers */
+#close .grid{position:absolute;left:120px;top:222px;width:1680px;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+#close .card{position:relative;padding:18px 24px 16px}
+#close .q{font:600 18px/1.2 var(--f-mono);color:var(--accent-on-dark);text-transform:uppercase;letter-spacing:1px}
+#close .qq{font:500 19px/1.35 var(--f-body);color:#E4EAF8;margin:8px 0 10px}
+#close .a{font:700 40px/1 var(--f-disp);color:var(--ok-on-dark);padding-top:12px;border-top:1px solid rgba(157,179,220,.28)}
+#close .a small{font:500 20px var(--f-body);color:#AEBBD8;margin-left:8px}
+#close .t{font:400 20px/1.38 var(--f-body);color:#C9D3EA;margin-top:8px}
+/* decision slide: which setup to use */
+#decide .dgrid{position:absolute;left:120px;top:236px;width:1680px;display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+#decide .dc{padding:22px 24px 20px;border-radius:24px;background:rgba(255,255,255,.05);border:2.5px solid var(--c)}
+#decide .use{font:600 20px/1 var(--f-mono);text-transform:uppercase;letter-spacing:1px;color:var(--c)}
+#decide .dc h3{font:700 32px/1.15 var(--f-disp);color:#fff;margin:12px 0 8px}
+#decide .one{font:500 25px/1.3 var(--f-body);color:#E4EAF8;min-height:66px}
+#decide .pair{display:flex;gap:12px;margin:14px 0 14px}
+#decide .pair img{width:calc(50% - 6px);aspect-ratio:1;border-radius:14px;object-fit:cover;border:2px solid rgba(255,255,255,.18)}
+#decide .st{font:600 23px var(--f-mono);color:#fff}
+#decide .st span{color:#AEBBD8;font-weight:500}
+#decide .tl{position:absolute;left:120px;top:850px;width:1680px;font:500 25px/1.4 var(--f-body);color:#C9D3EA;border-left:6px solid var(--accent);padding:6px 0 6px 22px}
+#decide .tl b{color:#fff}
+#close .fut{position:absolute;left:120px;top:920px;width:1680px;display:flex;gap:16px;align-items:center;font:500 24px/1.3 var(--f-body);color:#C9D3EA}
+#close .fut span.f{padding:10px 16px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(157,179,220,.25)}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+
+<!-- ============ 0. TITLE ============ -->
+<section class="slide dark" id="title" data-title="4-bit diffusion, end to end" data-section="Intro">
+  <canvas width="1920" height="1080"></canvas>
+  <div class="hd">
+    <div class="eyebrow">PAA · Evaluation 3</div>
+    <h1>4-bit diffusion,<br>end to end</h1>
+    <div class="sub">NVFP4 PixArt-Σ on Blackwell: a fused quantize kernel and a lever stack. Quality is LPIPS to the bf16 eager image (noise floor 0.126 at 512 px).</div>
+  </div>
+  <div class="stats">
+    <div class="stat" data-s="1"><div class="n">2.83<i>×</i></div><div class="c">faster than bf16<br>at 1024 px</div></div>
+    <div class="stat" data-s="1"><div class="n">2.10<i>×</i></div><div class="c">faster than stock<br>torchao NVFP4</div></div>  </div>
+  <div class="src">RTX PRO 5000 Blackwell · 1024 px · every number is read from a result file</div>
+  <aside class="notes">Open with the result: 101.4 ms bf16, 75.1 ms stock NVFP4, 35.8 ms ours per transformer step at 1024 px. Then tell the story: what a DiT block does, what we changed inside it, what it bought, and what it cost.</aside>
+</section>
+
+<!-- ============ 1. RECAP ============ -->
+<section class="slide light" id="recap" data-title="Recap" data-section="Recap">
+  <div class="hd">
+    <div class="eyebrow">Recap</div>
+    <h2>Make a diffusion transformer run in 4 bits</h2>
+  </div>
+  <div class="story">
+    <div class="card"><span class="tag">The problem</span><h3>W4A4 on Blackwell</h3>
+      <p><b>NVFP4</b>: 4-bit floats, one scale per 16 values, for weights <b>and</b> activations.</p>
+      <p style="margin-top:12px">Goal: <span class="acc">faster than bf16 and stock torchao</span>, least quality loss.</p></div>
+    <div class="card" data-s="1"><span class="tag">Eval 1</span><h3>Find the waste</h3>
+      <p>Each linear must <b>quantize its input on every call</b>: pure memory traffic.</p></div>
+    <div class="card" data-s="2"><span class="tag">Eval 2</span><h3>Build the kernel</h3>
+      <p>A fused quantize kernel, <b>bit-identical to torchao</b>.</p>
+      <p style="margin-top:12px">Open: 6 prompts could not rank quality.</p></div>
+  </div>
+  <div class="qs" data-s="3">
+    <div class="lbl">Reviewers asked six questions:</div>
+    <div class="row">
+      <span><i>Q1</i>Gain of each part?</span><span><i>Q2</i>Fair stock baseline?</span><span><i>Q3</i>Quality at scale?</span>
+      <span><i>Q4</i>Other attention?</span><span><i>Q5</i>Other GPUs?</span><span><i>Q6</i>Why less at 1024 px?</span>
+    </div>
+  </div>
+  <aside class="notes">Eval 1 found that the activation quantize is pure memory traffic. Eval 2 built the kernel and the levers. The reviewers asked six questions; we come back to them on the last slide with the answers.</aside>
+</section>
+
+<!-- ============ 2. LITERATURE ============ -->
+<section class="slide light" id="lit" data-title="Related work and novelty" data-section="Literature">
+  <div class="hd">
+    <div class="eyebrow">Related literature</div>
+    <h2>Most 4-bit DiT work targets accuracy</h2>
+  </div>
+  <!-- one card per work: a small figure of its idea (drawn by the 'lit' module), name, idea, and its role for us -->
+  <div class="lgrid">
+    <div class="lcard" data-s="1"><svg data-fig="ptq" viewBox="0 0 150 110"></svg><div><div class="lt">PTQ for DiTs<span class="yr">Q-DiT · PTQ4DiT · ViDiT-Q · 2024</span></div><div class="li">Calibrate quantization scales per layer and timestep.</div><span class="role r-acc">accuracy side</span></div></div>
+    <div class="lcard" data-s="1"><svg data-fig="svd" viewBox="0 0 150 110"></svg><div><div class="lt">SVDQuant / Nunchaku<span class="yr">2025</span></div><div class="li">W4A4 plus a small bf16 low-rank branch for outliers.</div><span class="role r-alt">closest · future work</span></div></div>
+    <div class="lcard" data-s="1"><svg data-fig="tao" viewBox="0 0 150 110"></svg><div><div class="lt">torchao NVFP4<span class="yr">PyTorch</span></div><div class="li">NVFP4 tensors and the block-scaled FP4 GEMM.</div><span class="role r-base">our baseline</span></div></div>
+    <div class="lcard" data-s="2"><svg data-fig="sage" viewBox="0 0 150 110"></svg><div><div class="lt">SageAttention 2<span class="yr">2024</span></div><div class="li">Attention with INT8 QKᵀ and FP8 PV.</div><span class="role r-ok">used as a lever</span></div></div>
+    <div class="lcard" data-s="2"><svg data-fig="dfa" viewBox="0 0 150 110"></svg><div><div class="lt">DiTFastAttn<span class="yr">2024</span></div><div class="li">Reuse attention outputs across steps.</div><span class="role r-no">tested · not kept</span></div></div>
+    <div class="lcard" data-s="2"><svg data-fig="cfg" viewBox="0 0 150 110"></svg><div><div class="lt">Limited-interval CFG<span class="yr">2024</span></div><div class="li">Apply guidance only in a middle step window.</div><span class="role r-no">tested · not kept</span></div></div>
+  </div>
+  <div class="ours" data-s="3"><span class="tag acc">this work</span><span><b>System side, inside stock PyTorch:</b> a compile-visible fused kernel · levers measured one by one · quality vs the bf16 eager noise floor</span></div>
+  <aside class="notes">Quantization papers for DiTs mostly study accuracy. SVDQuant is the closest real-kernel work, with its own engine. Our contribution is on the system side, inside stock PyTorch.</aside>
+</section>
+
+<!-- ============ 3. BLOCK FLOW ============ -->
+<section class="slide light" id="block" data-title="One DiT block, step by step" data-section="Method" data-steps="5">
+  <div class="hd">
+    <div class="eyebrow">Method · how a block works</div>
+    <h2>One DiT block, step by step</h2>
+  </div>
+  <svg class="scene" id="bsvg" style="top:250px" viewBox="0 0 1680 560" width="1680" height="560"></svg>
+  <div class="capline" style="top:840px"><span class="tag acc" id="bTag">input</span><span id="bCap"></span></div>
+  <div class="take" data-s="5" style="top:915px">Every orange network is a <b>linear layer</b>: 10 per block × 28 blocks. These are what NVFP4 makes fast.</div>
+  <aside class="notes">Follow one packet of image tokens. Modulate with the noise level, self-attention (tokens look at each other), cross-attention (tokens look at the prompt), feed-forward (each token alone). Same shape in and out, 28 times, 14 steps.</aside>
+</section>
+
+<!-- ============ 4. INSIDE ONE LINEAR ============ -->
+<section class="slide light" id="linear" data-title="Inside one linear: NVFP4" data-section="Method" data-steps="6">
+  <div class="hd">
+    <div class="eyebrow">Method · inside one linear</div>
+    <h2>Before each GEMM, 16 values become 9 bytes</h2>
+  </div>
+  <!-- step 0: the block row again; step 1 zooms into FFN W₁ and opens the quantize math (§5.3 panel zoom) -->
+  <svg class="mini" id="lmini" viewBox="0 0 1680 720" width="1680" height="720"></svg>
+  <div class="card" id="lcard" style="left:120px;top:250px;width:1680px;height:720px;padding:26px 40px">
+    <div class="crumb">DiT block › Feed-forward › <b>W₁</b> › quantize its input</div>
+    <div class="formula" id="lfx" style="height:46px;font-size:28px;white-space:nowrap"></div>
+    <svg id="lsvg" viewBox="0 0 1600 470" width="1600" height="470"></svg>
+    <div class="codes" id="lcodes" style="margin-top:14px"></div>
+  </div>
+  <aside class="notes">One block of 16 activations. Largest magnitude, scale = amax/6 stored in e4m3, each value rounded to the 8-level FP4 grid. 32 bytes become 9 bytes. Weights were quantized once offline; this quantize runs on every call, which is why it must be cheap.</aside>
+</section>
+
+<!-- ============ 5. MEMORY ============ -->
+<section class="slide light" id="mem" data-title="Where the bytes go" data-section="Method" data-steps="4">
+  <div class="hd">
+    <div class="eyebrow">Method · the fused kernel</div>
+    <h2>Quantize is a memory pass. Keep it on chip.</h2>
+  </div>
+  <svg class="scene" id="msvg" style="top:250px" viewBox="0 0 1680 600" width="1680" height="600"></svg>
+  <div class="capline" style="top:880px"><span class="tag acc" id="mTag">layout</span><span id="mCap"></span></div>
+  <aside class="notes">fc2 at 1024 px: its input is 75 MB of bf16 written by GELU just before. torchao's compiled quantize runs at about DRAM speed. Our CUDA kernel reads the input once and writes codes and scales straight in the tile order the GEMM wants; it reaches 2.5 TB/s, above the measured DRAM copy roof, so the data comes from L2. Bit-exact to torchao eager on every shape.</aside>
+</section>
+
+<!-- ============ 6. POPPED AND REPLACED ============ -->
+<section class="slide light" id="arch" data-title="What we popped and replaced" data-section="Method" data-steps="5">
+  <div class="hd">
+    <div class="eyebrow">Method · the whole stack</div>
+    <h2>What we popped out, and what went in</h2>
+  </div>
+  <svg class="scene" id="asvg" style="top:240px" viewBox="0 0 1680 600" width="1680" height="600"></svg>
+  <div class="capline" style="top:870px"><span class="tag acc" id="aTag">one block</span><span id="aCap"></span></div>
+  <aside class="notes">Same block as before. Each step pops one component and drops in the replacement. Nothing outside the block changes: same inputs, same outputs, same 28 blocks. Last step: time each lever saves at 1024 px, measured by removing it from the final stack.</aside>
+</section>
+
+<!-- ============ 7b. FLASH vs SAGE2 ============ -->
+<section class="slide light" id="attn" data-title="Flash vs Sage2 attention" data-section="Method" data-steps="3">
+  <div class="hd">
+    <div class="eyebrow">Method · attention, the biggest lever at 1024 px</div>
+    <h2>Same tiling. Sage2 does the products in 8-bit math.</h2>
+  </div>
+  <svg class="scene" id="fsvg" style="top:236px" viewBox="0 0 1680 590" width="1680" height="590"></svg>
+  <div class="amath">
+    <div class="capline" style="position:relative;left:0"><span class="tag acc" id="fTag">flash</span><span id="fCap"></span></div>
+    <div class="formula" id="fMath" style="margin-top:12px;font-size:25px"></div>
+  </div>
+  <aside class="notes">Both kernels tile the same way: a block of queries stays on chip, K and V tiles stream in from memory, the score tile S lives only in registers, and an online softmax keeps a running max m and sum l so the full 4096 x 4096 score matrix is never written. FlashAttention does both matrix products in bf16 (2 bytes per value). SageAttention 2 quantizes Q and K to INT8 with fine-grained scales (per-warp or per-thread groups; K is first smoothed by subtracting its mean over tokens, which does not change softmax), V to FP8 per channel and P to FP8; the FP8 products accumulate in FP22 and are flushed into an FP32 buffer. The deployed kernel pads head dim 72 to 128, so each K/V row is 128 B in 8-bit against 144 B in bf16: about 11% fewer bytes. The gain is the 8-bit tensor-core math, not bandwidth. The animation's tile time is scaled by the measured main-kernel times: flash 30.5 ms vs Sage2 21.3 ms per forward at 1024 px (Sage2's own quantize and pad kernels are not in that number). Step time falls 59.4 to 35.8 ms; only about 9 of the 23.6 ms is explained by the kernel, the rest is an open check. The isolated full call is actually slower (1.259 vs 1.013 ms). Kernel error is larger (rel L2 0.038 vs 0.0023 on random inputs) but images stay inside the noise floor.</aside>
+</section>
+
+<!-- ============ 8. RESULTS ============ -->
+<section class="slide light" id="race" data-title="Results: the whole stack" data-section="Results" data-steps="1">
+  <div class="hd">
+    <div class="eyebrow">Results · 1024 px, RTX PRO 5000</div>
+    <h2>Same noise, same 14 steps. Ours finishes first.</h2>
+  </div>
+  <div class="card rc">
+    <div class="lane l0" style="top:8px"></div>
+    <div class="lane l1" style="top:196px"></div>
+    <div class="lane l2" style="top:384px"></div>
+    <div class="ctl" style="display:none"><div class="player" id="racePl"></div></div>
+  </div>
+  <div class="card slot" data-s="1"><svg id="wsvg" viewBox="0 0 1628 146" width="1628" height="146"></svg></div>
+  <aside class="notes">Lanes are time-scaled from measured step times (bf16 101.4, stock 75.1, ours 35.8 ms per transformer step). The images are real outputs from the 1024 px quality run, same prompt and seed. The race plays automatically each time the slide opens. Step 1: where the 39 ms came from, one lever at a time, same compile and CUDA Graph settings for every row.</aside>
+</section>
+
+<!-- ============ 8b. GALLERY: images, speed and quality together ============ -->
+<section class="slide light" id="gal" data-title="Results: images, speed, quality" data-section="Results" data-steps="4">
+  <div class="hd">
+    <div class="eyebrow">Results · the trade-off in pictures (1024 px)</div>
+    <h2>Fastest is ours. Closest to bf16 is fp8.</h2>
+  </div>
+  <div class="gg" id="gallery"></div>
+  <div class="card gp"><svg id="psvg" viewBox="0 0 470 700" width="470" height="700"></svg></div>
+  <div class="card bigcmp fade" data-s="4" id="bigcmp"></div>
+  <aside class="notes">Rows: bf16 eager (the reference image), fp8 with the same levers (trim, cuDNN, Sage2), stock torchao NVFP4, and ours (final stack). Same prompt, same seed. Bars under each name: step time. Right: every measured point at 1024 px, LPIPS to bf16 eager (20 prompts x 2 seeds) against step time. Ours is the fastest point; fp8 + levers is the balanced point. At 512 px (30 x 2): ours 0.365 vs stock 0.430, fp8 0.230, noise floor 0.126.</aside>
+</section>
+
+<!-- ============ 9. ROOFLINE ============ -->
+<section class="slide light" id="roof" data-title="Roofline" data-section="Results" data-steps="4">
+  <div class="hd">
+    <div class="eyebrow">Results · roofline (server profiles, 1024 px)</div>
+    <h2>How close each part runs to the hardware</h2>
+  </div>
+  <div class="card rl"><svg id="rsvg" viewBox="0 0 1044 700" width="1044" height="700"></svg></div>
+  <div class="rr">
+    <div class="rstep" data-k="0">A roof = the best the GPU can do: memory-limited left, math-limited right. Two bf16 roofs: <b>GEMM 222</b> (plain matmul) and <b>attention 149</b> (flash, head dim 72: softmax and the odd head size cost throughput).</div>
+    <div class="rstep" data-k="1">bf16: GEMM <b>81%</b> of its roof, flash self-attention <b>97%</b>.</div>
+    <div class="rstep" data-k="2">NVFP4: each linear moves to a <b>3.5× higher roof</b> (59–91%).</div>
+    <div class="rstep" data-k="3">Sage2 computes in INT8/FP8, so the bf16 roofs do not bound it; its own 8-bit roof is not drawn. We count the same FLOPs flash would do (bf16-equivalent): <b>203 vs 145</b> TFLOP/s.</div>
+    <div class="rstep" data-k="4">Whole forward, model FLOPs ÷ step time: <b>131 → 177 → 363</b> TFLOP/s.</div>
+  </div>
+  <aside class="notes">Points come from the server roofline profiles in the result archive (torch.profiler kernel time per class, workload FLOPs and bytes recorded from the model). Roofs are the best values of a measured sweep (bf16 222, FP4 775, attention head dim 72: 149 TFLOP/s; DRAM copy 1.1 TB/s). The regenerated report's consistency checks pass against the hard bound (total FLOPs at the best peak); the older per-shape flags stored in the JSON files are superseded. Sage2 is plotted as bf16-equivalent FLOPs. At 512 px the GEMMs are smaller and reach 60–62%.</aside>
+</section>
+
+<!-- ============ 9b. OTHER DiTs (after the PixArt results: generalisation) ============ -->
+<section class="slide light" id="port" data-title="Same blocks in other DiTs" data-section="Results" data-steps="1">
+  <div class="hd">
+    <div class="eyebrow">After the results · transferability</div>
+    <h2>The parts transfer. More testing needed.</h2>
+  </div>
+  <!-- deliberately small: about half the slide -->
+  <div class="mcards" style="top:300px;width:1300px;left:310px">
+    <div class="card"><span class="tag">source</span><h3 style="margin-top:12px">PixArt-Σ</h3><div class="big">286/286<small>linears</small></div><p>2.83× vs bf16</p></div>
+    <div class="card"><span class="tag ok">converts</span><h3 style="margin-top:12px">SD3.5 Medium</h3><div class="big">392/392<small>linears</small></div><p>stock torchao fails here</p></div>
+    <div class="card"><span class="tag ok">converts</span><h3 style="margin-top:12px">FLUX.1 schnell</h3><div class="big">502/502<small>linears</small></div><p>error = stock</p></div>
+  </div>
+  <div class="take" data-s="1" style="top:640px;left:310px;width:1300px;font-size:26px"><b>Meaningful transferability</b>, not a verified speed result yet.</div>
+  <aside class="notes">All three are DiTs built from the same parts: attention projections, attention, and an MLP. Our converter turns every linear into the fused NVFP4 linear and the output stays finite. Stock torchao cannot convert SD3.5 (aten.expand is not implemented on NVFP4Tensor). Levers carry over only where their premise holds: trim needs a padded text mask; FLUX schnell has no CFG batch; SD3.5 attention is only 24% of bf16 time. Sage2 numbers are single-kernel benchmarks on each model's attention shape, not model speed. SD3.5 with our module is slower today (161 vs 132 ms profiled busy time) because 92 ms of glue ops are not fused yet. FLUX speed was not measured (its premise check crashed).</aside>
+</section>
+
+<!-- ============ 10. ANSWERS ============ -->
+<section class="slide dark" id="close" data-title="What the experiments answered" data-section="Close" data-steps="0">
+  <div class="hd">
+    <div class="eyebrow">Key takeaways · the six questions</div>
+    <h2>What the experiments answered</h2>
+  </div>
+  <div class="grid">
+    <div class="card"><div class="q">Q1 · gain of each part</div><div class="qq">Separate the gains from the fused quantize kernel, static scaling, Q/K/V sharing, text trimming, cuDNN attention and selective quantization. How much comes from the kernel itself?</div><div class="a">1.12×<small>over stock</small></div><div class="t">Kernel swap alone (Triton → CUDA): 1.06×. Sage2 gives most (−24 ms); trim −2.4, cuDNN −1.7, Q/K/V sharing −1.1, static −2.1 (dropped), selective +0.7.</div></div>
+    <div class="card"><div class="q">Q2 · fair baseline</div><div class="qq">Compare against stock torchAO NVFP4 with identical CUDA Graph capture and replay. Report the incremental gain of the custom implementation.</div><div class="a">2.10×<small>over stock</small></div><div class="t">75.1 → 35.8 ms, same graph and compile. Without Sage2: 1.26×.</div></div>
+    <div class="card"><div class="q">Q3 · quality at scale</div><div class="qq">Investigate the quality loss from static scaling and activation quantization with more prompts and seeds. The old LPIPS used only six prompts.</div><div class="a">−0.065<small>LPIPS vs stock</small></div><div class="t">30 prompts × 2 seeds (512 px), 20 × 2 (1024 px). Selective bf16 is the only lever that helps. Static scale dropped: amax drifts up to 46×.</div></div>
+    <div class="card"><div class="q">Q4 · other attention</div><div class="qq">Compare against other optimized diffusion attention implementations, especially where attention becomes the bottleneck.</div><div class="a">Sage2<small>35.8 ms</small></div><div class="t">1024 px, final stack: flash 59.4, cuDNN 67.9, Sage2 35.8 ms. DiTFastAttn: no gain. Sage3, flash-attn 2: not built.</div></div>
+    <div class="card"><div class="q">Q5 · other GPUs</div><div class="qq">Benchmark on additional GPUs, especially other Blackwell configurations, to see whether the optimization generalizes.</div><div class="a">1.64×<small>over stock</small></div><div class="t">RTX 5060 Laptop (sm120, 512 px): same ranking. Sage2 pays only with CUDA Graph. B200 (sm100): not measured.</div></div>
+    <div class="card"><div class="q">Q6 · 1024 px</div><div class="qq">Why does the speed-up fall at 1024 px, where attention takes a larger share of the time?</div><div class="a">25→44%<small>attention share</small></div><div class="t">Attention stays bf16, so the gain is capped (Amdahl). Without Sage2: 2.23× → 1.70×. With Sage2: 2.57× → 2.83×.</div></div>
+  </div>
+  <aside class="notes">Q1: module stack + CUDA kernel = 75.1 → 67.2 ms (1.12x); the kernel swap alone (Triton → CUDA) is 71.3 → 67.2 (1.06x). Leave-one-out at 1024 px: Sage2 24.0, CUDA vs Triton 3.2, trim 2.4, cuDNN 1.7, shared quantize 1.1 ms; static scale would save 2.1 ms more but its quality was not re-measured at 30 prompts (amax drifts up to 46x across steps), so it is not in the method. Q2: stock + Sage2 is 49.2 ms; fp8 + trim + cuDNN + Sage2 is 44.4 ms. Q3: 512 px 30 x 2, 1024 px 20 x 2. Q6: speed-up vs bf16 without Sage2 falls from 2.23x (512) to 1.70x (1024) because attention grows from about 25% to 44% of bf16 time; Sage2 attacks attention and gives 2.57x and 2.83x. Open check: Sage2's 24 ms in-model gain is larger than the attention-kernel time drop in the profile (about 10 ms); the rest is likely the head-dim 72 padding and copy work it removes. Close with the trade-off: fastest point vs fp8 the better-quality point.</aside>
+</section>
+
+<!-- ============ 11. CONCLUSION: which setup to use ============ -->
+<section class="slide dark" id="decide" data-title="Which one to use" data-section="Close" data-steps="0">
+  <div class="hd">
+    <div class="eyebrow">Conclusion</div>
+    <h2>Which one should you use?</h2>
+  </div>
+  <div class="dgrid">
+    <div class="dc" style="--c:var(--glue)">
+      <div class="use">Pure quality</div><h3>bf16</h3>
+      <div class="one">Need the exact image? Stay on bf16.</div>
+      <div class="pair"><img data-k="bf16_7" alt="bf16"><img data-k="bf16_0" alt="bf16"></div>
+      <div class="st">101.4 ms <span>· reference</span></div>
+    </div>
+    <div class="dc" style="--c:var(--blue-soft)">
+      <div class="use">Speed + quality</div><h3>fp8 + trim + cuDNN + Sage2</h3>
+      <div class="one">Want both? Use fp8 with these three levers.</div>
+      <div class="pair"><img data-k="fp8L_7" alt="fp8 with levers"><img data-k="fp8L_0" alt="fp8 with levers"></div>
+      <div class="st">44.4 ms <span>· 2.3× · LPIPS 0.27</span></div>
+    </div>
+    <div class="dc" style="--c:var(--accent-on-dark)">
+      <div class="use">Best use of the hardware</div><h3>NVFP4 stack</h3>
+      <div class="one">Accept some quality loss for the most speed.</div>
+      <div class="pair"><img data-k="ours_7" alt="NVFP4 stack"><img data-k="ours_0" alt="NVFP4 stack"></div>
+      <div class="st">35.8 ms <span>· 2.8× · LPIPS 0.53</span></div>
+    </div>
+  </div>
+  <div class="tl"><b>NVFP4 stack</b> = CUDA quantize + selective bf16 + trim + cuDNN cross-attention + Sage2. Tested up to 1024 px, where Sage2 cuts the attention bottleneck.</div>
+  <aside class="notes">Step time per transformer forward at 1024 px, CUDA Graph, RTX PRO 5000: bf16 101.4 ms, fp8 + trim + cuDNN + Sage2 44.4 ms (2.3x), NVFP4 final stack 35.8 ms (2.8x). LPIPS is to the bf16 eager image, 20 prompts x 2 seeds at 1024 px (bf16 is the reference). Same prompt and seed in every image pair. Decision: pure quality means bf16; a balance of speed and quality means fp8 with trim, cuDNN cross-attention and Sage2; the most hardware use with some image-quality cost means the NVFP4 stack, tested up to 1024 px.</aside>
+</section>
+
+<div id="chrome"><div id="bar"></div><div id="clock"></div><div id="count"></div><div id="track"></div></div>
+</div></div>
+<div id="ov"></div><div id="black"></div><div id="pnotes"><h4>NOTES</h4><div id="pn"></div></div>
+
+<!--IMAGES-->
+<script>
+/* ===================== Engine (PPT_STYLING.md §1, §3, §4) ===================== */
+const U = {
+  rng(seed){ let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; },
+  gauss(r){ let u = 0; while (!u) u = r(); const v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); },
+  _noise: {},
+  noiseURL(seed, n = 96){
+    const key = seed + ':' + n;
+    if (U._noise[key]) return U._noise[key];   // cached: slide entry stays cheap
+    const c = document.createElement('canvas'); c.width = c.height = n;
+    const g = c.getContext('2d'), d = g.createImageData(n, n), r = U.rng(seed);
+    for (let i = 0; i < n * n; i++){ for (let ch = 0; ch < 3; ch++) d.data[i*4+ch] = Math.max(0, Math.min(255, 128 + 55 * U.gauss(r))); d.data[i*4+3] = 255; }
+    g.putImageData(d, 0, 0); return (U._noise[key] = c.toDataURL());
+  },
+  ease: k => k < .5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2) / 2,
+  out3: k => 1 - Math.pow(1 - k, 3),
+  lerp: (a, b, k) => a + (b - a) * k,
+  svg(tag, attrs = {}, parent){ const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; },
+  text(parent, x, y, s, style = '', attrs = {}){ const t = U.svg('text', Object.assign({ x, y, style }, attrs), parent); t.textContent = s; return t; },
+};
+
+const Deck = (() => {
+  const mods = {};
+  let slides = [], cur = -1, step = 0, ctx = null, chan = null;
+  const stage = document.getElementById('stage');
+  const presenter = new URLSearchParams(location.search).has('presenter');
+
+  function makeCtx(el){
+    const T = [], I = [], R = []; let alive = true;
+    return {
+      el, q: s => el.querySelector(s), qa: s => [...el.querySelectorAll(s)],
+      after(f, ms){ const id = setTimeout(() => alive && f(), ms); T.push(id); return id; },
+      every(f, ms){ const id = setInterval(() => alive && f(), ms); I.push(id); return id; },
+      raf(f){
+        const t0 = performance.now(); let last = t0;
+        const o = { id: 0, dead: false, stop(){ o.dead = true; cancelAnimationFrame(o.id); } };
+        const loop = now => { if (!alive || o.dead) return; f(now - t0, Math.min(50, now - last)); last = now; if (!o.dead) o.id = requestAnimationFrame(loop); };
+        o.id = requestAnimationFrame(loop); R.push(o); return o;
+      },
+      cancel(){ alive = false; T.forEach(clearTimeout); I.forEach(clearInterval); R.forEach(o => o.stop()); },
+    };
+  }
+  function nsteps(el){
+    if (el.dataset.steps) return +el.dataset.steps;
+    let m = 0; el.querySelectorAll('[data-s],[data-h]').forEach(e => m = Math.max(m, +(e.dataset.s || e.dataset.h))); return m;
+  }
+  function applySteps(el, s){
+    el.dataset.st = s;
+    el.querySelectorAll('[data-s]').forEach(e => e.classList.toggle('on', s >= +e.dataset.s));
+    el.querySelectorAll('[data-h]').forEach(e => e.classList.toggle('off', s >= +e.dataset.h));
+  }
+  function leaveSlide(el){
+    el.classList.remove('active'); el.classList.add('leaving');
+    clearTimeout(el._leaveT);
+    el._leaveT = setTimeout(() => el.classList.remove('leaving'), 520);
+  }
+  function go(n, s = 0, fromRemote = false){
+    n = Math.max(0, Math.min(slides.length - 1, n));
+    const el = slides[n];
+    if (s === 'last') s = nsteps(el);
+    s = Math.max(0, Math.min(nsteps(el), s));
+    if (n !== cur){
+      if (cur >= 0){ const o = slides[cur], m = mods[o.id]; if (m && m.leave) m.leave(ctx); if (ctx) ctx.cancel(); leaveSlide(o); }
+      cur = n; step = s; ctx = makeCtx(el);
+      // build the entry state under .instant, so restored styles and classes do not animate during the fade
+      clearTimeout(el._leaveT);
+      el.classList.add('instant'); applySteps(el, s);
+      const m = mods[el.id]; if (m && m.enter) m.enter(ctx);
+      applySteps(el, s);   // again: enter() may have built new [data-s] elements
+      if (m && m.step) m.step(ctx, s, -1);
+      void el.offsetWidth;
+      el.classList.remove('instant', 'leaving'); el.classList.add('active');
+    } else {
+      const prev = step; step = s; applySteps(el, s);
+      const m = mods[el.id]; if (m && m.step) m.step(ctx, s, prev);
+    }
+    chrome();
+    history.replaceState(null, '', (presenter ? '?presenter' : location.search) + '#' + (cur + 1) + (step ? '.' + step : ''));
+    if (chan && !fromRemote) chan.postMessage({ n: cur, s: step });
+  }
+  const next = () => step < nsteps(slides[cur]) ? go(cur, step + 1) : (cur < slides.length - 1 && go(cur + 1, 0));
+  const back = () => step > 0 ? go(cur, step - 1) : (cur > 0 && go(cur - 1, 'last'));
+
+  function chrome(){
+    const el = slides[cur], dark = el.classList.contains('dark');
+    document.getElementById('bar').style.width = ((cur + (step / Math.max(1, nsteps(el)))) / (slides.length - 1) * 100) + '%';
+    const c = document.getElementById('count'); c.textContent = `‹ ${cur + 1} / ${slides.length} ›`; c.classList.toggle('dk', dark);
+    const tr = document.getElementById('track'); tr.classList.toggle('dk', dark);
+    const secs = [...new Set(slides.map(s => s.dataset.section))], mi = secs.indexOf(el.dataset.section);
+    tr.innerHTML = secs.map((s, i) => `<span class="${i < mi ? 'done' : i === mi ? 'on' : ''}" data-i="${i}">${i === mi ? s : i + 1}</span>`).join('');
+    tr.querySelectorAll('span').forEach(sp => sp.onclick = e => { e.stopPropagation(); go(slides.findIndex(x => x.dataset.section === secs[+sp.dataset.i]), 0); });
+    if (presenter) document.getElementById('pn').innerHTML = `<b>${cur + 1}. ${el.dataset.title}</b> · step ${step}/${nsteps(el)}<br>` + ((el.querySelector('.notes') || {}).innerHTML || '') + (slides[cur + 1] ? `<br><br><i>Next: ${slides[cur + 1].dataset.title}</i>` : '');
+  }
+  function fit(){
+    const w = innerWidth, h = presenter ? innerHeight * .64 : innerHeight;
+    const k = Math.min(w / 1920, h / 1080);
+    stage.style.transform = `translate(${(w - 1920 * k) / 2}px,${(h - 1080 * k) / 2}px) scale(${k})`;
+  }
+  function overview(show){
+    const ov = document.getElementById('ov');
+    if (show === undefined) show = !ov.classList.contains('show');
+    ov.classList.toggle('show', show);
+    if (show){
+      ov.innerHTML = slides.map((s, i) => `<div class="${i === cur ? 'cur' : ''}" data-i="${i}"><b>${i + 1} · ${s.dataset.section}</b>${s.dataset.title}</div>`).join('');
+      ov.querySelectorAll('div').forEach(d => d.onclick = () => { overview(false); go(+d.dataset.i, 0); });
+    }
+  }
+  let clockT0 = performance.now(), clockOn = false;
+  function tickClock(){ const s = Math.floor((performance.now() - clockT0) / 1000); document.getElementById('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+
+  function init(){
+    slides = [...document.querySelectorAll('.slide')];
+    if (presenter) document.body.classList.add('presenter');
+    try { chan = new BroadcastChannel('eval3-deck'); chan.onmessage = e => go(e.data.n, e.data.s, true); } catch (e) { chan = null; }
+    fit(); addEventListener('resize', fit);
+    const h = location.hash.slice(1).split('.');
+    go((parseInt(h[0]) || 1) - 1, parseInt(h[1]) || 0);
+    addEventListener('keydown', e => {
+      if (e.target.closest && e.target.closest('input,textarea')) return;
+      const k = e.key;
+      if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(k)){ e.preventDefault(); next(); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)){ e.preventDefault(); back(); }
+      else if (k === 'Home') go(0, 0); else if (k === 'End') go(slides.length - 1, 'last');
+      else if (k === 'f' || k === 'F'){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+      else if (k === 'o' || k === 'O') overview(); else if (k === 'Escape') overview(false);
+      else if (k === 'p' || k === 'P') open(location.pathname + '?presenter#' + (cur + 1), 'presenter', 'width=1280,height=900');
+      else if (k === 't' || k === 'T'){ clockOn = !clockOn; document.getElementById('clock').style.display = clockOn ? 'block' : 'none'; }
+      else if (k === 'r' || k === 'R') clockT0 = performance.now();
+      else if (k === 'b' || k === 'B' || k === '.'){ const b = document.getElementById('black'); b.style.display = b.style.display === 'block' ? 'none' : 'block'; }
+    });
+    setInterval(tickClock, 500);
+    document.getElementById('count').ondblclick = e => { e.stopPropagation(); const v = prompt('Go to slide'); if (v) go(parseInt(v) - 1, 0); };
+    stage.addEventListener('click', e => {
+      if (e.target.closest('button,input,a,.chip,.player,#track,#count')) return;
+      const r = stage.getBoundingClientRect();
+      (e.clientX - r.left) / r.width < .3 ? back() : next();
+    });
+    let tx = null;
+    addEventListener('touchstart', e => tx = e.touches[0].clientX, { passive: true });
+    addEventListener('touchend', e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) dx < 0 ? next() : back(); tx = null; });
+  }
+
+  /* time-driven player (§5.4) */
+  function player(ctx, host, o){
+    host.innerHTML = `<button class="pp">Pause</button><button class="rp">↻ Replay</button><input type="range" min="0" max="1000" value="0"><span class="ro"></span>`;
+    const [pp, rp] = host.querySelectorAll('button'), rg = host.querySelector('input'), ro = host.querySelector('.ro');
+    let t = 0, dur = o.dur, playing = !!o.auto, dirty = true;
+    const ui = () => { pp.textContent = playing ? 'Pause' : 'Play'; rg.value = Math.round(t / dur * 1000); ro.textContent = o.fmt ? o.fmt(t, dur) : (t / 1000).toFixed(1) + ' s'; };
+    const api = {
+      play(){ if (t >= dur) t = 0; playing = true; dirty = true; },
+      pause(){ playing = false; dirty = true; },
+      replay(){ t = 0; playing = true; dirty = true; },
+      seek(ms){ t = Math.max(0, Math.min(dur, ms)); dirty = true; },
+    };
+    pp.onclick = e => { e.stopPropagation(); playing ? api.pause() : api.play(); };
+    rp.onclick = e => { e.stopPropagation(); api.replay(); };
+    rg.oninput = () => { playing = false; t = rg.value / 1000 * dur; dirty = true; };
+    rg.onchange = () => rg.blur();
+    ctx.raf((_, dt) => {
+      if (playing){ t = Math.min(dur, t + dt); if (t >= dur) playing = false; dirty = true; }
+      if (dirty){ o.render(t); ui(); dirty = false; }
+    });
+    return api;
+  }
+  return { on: (id, m) => mods[id] = m, init, player, go };
+})();
+
+/* camera helper (§5.3): tween an SVG viewBox inside the slide's single rAF loop */
+function Camera(svg, VW, VH){
+  let vb = [0, 0, VW, VH], cam = null;
+  svg.setAttribute('viewBox', vb.join(' '));
+  return {
+    to(box, instant){
+      let to = [0, 0, VW, VH];
+      if (box){ const [x0, y0, x1, y1] = box, sc = Math.min(VW / (x1 - x0), VH / (y1 - y0)), w = VW / sc, h = VH / sc; to = [(x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2, w, h]; }
+      cam = { from: vb.slice(), to, t0: performance.now(), dur: instant ? 0 : 900 };
+    },
+    tick(){
+      if (!cam) return;
+      const k = Math.min(1, cam.dur ? (performance.now() - cam.t0) / cam.dur : 1);
+      vb = cam.from.map((v, i) => U.lerp(v, cam.to[i], U.ease(k)));
+      svg.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
+      if (k >= 1) cam = null;
+    },
+  };
+}
+/* swap helper (§5.5 A): old leaves upward, new pops in and flashes once */
+function swap(ctx, oldSel, newSel, on, animate){
+  const o = ctx.q(oldSel), n = ctx.q(newSel);
+  o.classList.toggle('out', on); o.classList.toggle('in', !on);
+  n.classList.toggle('in', on); n.classList.toggle('wait', !on);
+  n.classList.toggle('fresh', on && animate);
+}
+
+/* ===================== Title canvas (§5.6) ===================== */
+Deck.on('title', {
+  enter(ctx){
+    const cv = ctx.q('canvas'), g = cv.getContext('2d'), r = U.rng(7);
+    const cols = 7, rows = 4, nodes = [], edges = [];
+    for (let c = 0; c < cols; c++) for (let j = 0; j < rows; j++) nodes.push({ x: 1230 + c * 95, y: 190 + j * 120 + (c % 2) * 40, c, pulse: 0 });
+    nodes.forEach(a => nodes.forEach(b => { if (b.c === a.c + 1 && r() < .55) edges.push([a, b]); }));
+    nodes.forEach(a => { if (a.c < cols - 1 && !edges.some(e => e[0] === a)) edges.push([a, nodes.find(b => b.c === a.c + 1)]); });
+    const parts = []; let spawn = 0;
+    ctx.raf((t, dt) => {
+      spawn += dt;
+      if (spawn > 380){ spawn = 0; const starts = nodes.filter(n => n.c === 0); parts.push({ n: starts[Math.floor(r() * starts.length)], e: null, f: 0, v: .55 + r() * .35 }); }
+      g.clearRect(0, 0, 1920, 1080);
+      g.lineWidth = 2; g.strokeStyle = 'rgba(157,179,220,.22)';
+      edges.forEach(([a, b]) => { g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); });
+      nodes.forEach(n => { n.pulse = Math.max(0, n.pulse - dt / 500);
+        g.fillStyle = n.pulse > 0 ? `rgba(242,140,40,${.35 + .55 * n.pulse})` : 'rgba(22,38,79,.9)';
+        g.strokeStyle = 'rgba(157,179,220,.55)'; g.lineWidth = 3; g.beginPath(); g.roundRect(n.x - 15, n.y - 15, 30, 30, 7); g.fill(); g.stroke(); });
+      for (let i = parts.length - 1; i >= 0; i--){
+        const p = parts[i];
+        if (!p.e){ const out = edges.filter(e => e[0] === p.n); if (!out.length){ parts.splice(i, 1); continue; } p.e = out[Math.floor(r() * out.length)]; p.f = 0; }
+        p.f += dt / 1000 * p.v * 1.6;
+        if (p.f >= 1){ p.e[1].pulse = 1; p.n = p.e[1]; p.e = null; continue; }
+        const [a, b] = p.e, x = U.lerp(a.x, b.x, p.f), y = U.lerp(a.y, b.y, p.f);
+        const gr = g.createRadialGradient(x, y, 0, x, y, 22); gr.addColorStop(0, 'rgba(255,192,120,.75)'); gr.addColorStop(1, 'rgba(255,192,120,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, 22, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
+      }
+    });
+  },
+});
+
+/* ===================== Slide 2: literature figure cards (one small figure per work's idea) ===================== */
+(() => {
+  // the figure viewBox (150 wide) renders at 170 px: 16 user units = 18.1 px on stage, the floor
+  const T = (p, x, y, s, c = 'var(--ink)', size = 16) => U.text(p, x, y, s, `font:600 ${size}px var(--f-body);fill:${c}`, { 'text-anchor': 'middle' });
+  const FIG = {
+    ptq(g){   // activation histogram with calibrated clip range
+      for (let i = 0; i < 15; i++){ const h = 70 * Math.exp(-Math.pow((i - 7) / 3.2, 2)); U.svg('rect', { x: 14 + i * 8.4, y: 86 - h, width: 7, height: h, rx: 1.5, fill: 'var(--blue-mid)' }, g); }
+      [30, 120].forEach(x => U.svg('line', { x1: x, x2: x, y1: 10, y2: 90, stroke: 'var(--bad)', 'stroke-width': 2.5, 'stroke-dasharray': '4 3' }, g));
+      T(g, 75, 106, 'calibrated range', 'var(--bad)');
+    },
+    svd(g){   // W ≈ 4-bit residual + bf16 low-rank
+      for (let i = 0; i < 25; i++) U.svg('rect', { x: 10 + (i % 5) * 12, y: 22 + Math.floor(i / 5) * 12, width: 10, height: 10, rx: 2, fill: 'var(--accent)', opacity: .45 + .5 * ((i * 37) % 10) / 10 }, g);
+      T(g, 40, 100, '4-bit', 'var(--accent-deep)');
+      T(g, 82, 58, '+', 'var(--ink)', 22);
+      U.svg('rect', { x: 98, y: 22, width: 10, height: 58, rx: 2, fill: 'var(--ok)' }, g);
+      U.svg('rect', { x: 112, y: 22, width: 30, height: 10, rx: 2, fill: 'var(--ok)' }, g);
+      T(g, 120, 100, 'bf16', 'var(--ok)');
+    },
+    tao(g){   // one NVFP4 block: 16 codes + one scale
+      U.svg('rect', { x: 55, y: 14, width: 40, height: 22, rx: 6, fill: 'var(--blue-pale)', stroke: 'var(--blue-mid)' }, g); T(g, 75, 31, 'scale', 'var(--blue)');
+      U.svg('line', { x1: 75, x2: 75, y1: 36, y2: 50, stroke: 'var(--blue-soft)', 'stroke-width': 2 }, g);
+      for (let i = 0; i < 16; i++) U.svg('rect', { x: 11 + i * 8, y: 52, width: 7, height: 24, rx: 1.5, fill: 'var(--accent)', opacity: .4 + .6 * ((i * 53) % 10) / 10 }, g);
+      T(g, 75, 100, '16 × 4-bit', 'var(--accent-deep)');
+    },
+    sage(g){   // QKᵀ in INT8, PV in FP8
+      const grid = (x0, c) => { for (let i = 0; i < 16; i++) U.svg('rect', { x: x0 + (i % 4) * 13, y: 24 + Math.floor(i / 4) * 13, width: 11, height: 11, rx: 2, fill: c, opacity: .35 + .6 * ((i * 29) % 10) / 10 }, g); };
+      grid(14, 'var(--blue-mid)'); grid(86, 'var(--ok)');
+      T(g, 40, 98, 'INT8', 'var(--blue)'); T(g, 112, 98, 'FP8', 'var(--ok)');
+    },
+    dfa(g){   // attention maps over steps, the third reuses the first
+      [10, 56, 102].forEach((x0, k) => { for (let i = 0; i < 9; i++) U.svg('rect', { x: x0 + (i % 3) * 12, y: 40 + Math.floor(i / 3) * 12, width: 10, height: 10, rx: 2, fill: 'var(--blue-mid)', opacity: k === 2 ? .25 : .3 + .6 * ((i * 31 + k * 7) % 10) / 10 }, g); });
+      U.svg('path', { d: 'M27 36 C40 4 108 4 120 36', fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-dasharray': '5 4' }, g);
+      T(g, 75, 100, 'reuse', 'var(--accent-deep)');
+    },
+    cfg(g){   // timeline with a guidance window
+      U.svg('rect', { x: 10, y: 48, width: 130, height: 14, rx: 7, fill: 'var(--glue-pale)', stroke: 'var(--glue)' }, g);
+      U.svg('rect', { x: 46, y: 48, width: 56, height: 14, rx: 7, fill: 'var(--accent)' }, g);
+      T(g, 74, 38, 'CFG on', 'var(--accent-deep)'); T(g, 20, 88, 't=T', 'var(--muted)'); T(g, 130, 88, 't=0', 'var(--muted)');
+    },
+  };
+  Deck.on('lit', { enter(ctx){ ctx.qa('svg[data-fig]').forEach(sv => { sv.innerHTML = ''; FIG[sv.dataset.fig](sv); }); } });
+})();
+
+/* ===================== Slide 3: one DiT block as a flow of real blocks ===================== */
+/* A token vector (8 cells standing for 1152 numbers) travels block to block. Each block animates its inside
+   (networks for the linears, element-wise ops, attention map) only while the vector is in it (CSS state §5.1,
+   moving dashes §5.2). Parts of a block are idle, 'fire' (data flowing through) or 'done'. */
+(() => {
+  const BX = [190, 550, 910, 1270], BW = 320, BY = 70, BH = 420, MID = 280;
+  const IN_X = 52, OUT_X = 1618, TOP = MID - 82;
+  const entry = i => BX[i] + 14, exit = i => BX[i] + BW - 38;
+  const COLS = ['var(--blue-mid)', 'var(--alt)', 'var(--blue)', 'var(--ok)', 'var(--accent)'];
+  const STAGES = [
+    { name: 'Modulate', f: 'x̂ = LN(x)·(1+s) + b', tag: 'modulate',
+      cap: 'The noise level t gives a scale s and shift b per channel. Element-wise: no linear here.',
+      parts: [['.m-ln', 0, 500], ['.m-sb', 300, 600], ['.m-res', 800, 1100]] },
+    { name: 'Self-attention', f: 'softmax(QKᵀ/√d)·V', tag: 'self-attention',
+      cap: 'Three linears make Q, K, V. Each token weighs all 4096 tokens, then W_o mixes the result.',
+      parts: [['.s-qkv', 0, 1000], ['.s-map', 900, 1100], ['.s-o', 1900, 800]] },
+    { name: 'Cross-attention', f: 'Q from image · K, V from text', tag: 'cross-attention',
+      cap: 'The token (W_q) asks the prompt words (W_kv) what to draw. W_o brings the answer back.',
+      parts: [['.c-q', 0, 900], ['.c-att', 800, 1000], ['.c-o', 1700, 800]] },
+    { name: 'Feed-forward', f: 'GELU(x̂·W₁)·W₂', tag: 'feed-forward',
+      cap: 'Each token alone: widened 4× by W₁, GELU switches some units off, W₂ narrows it back.',
+      parts: [['.f-1', 0, 900], ['.f-h', 800, 500], ['.f-2', 1200, 900]] },
+  ];
+  const CAP0 = 'One image token: 1152 numbers. The image has 4096 of them at 1024 px.';
+  let tok, cells, gen = 0;
+
+  // a fully connected layer drawn as a small network: input nodes at x1, output nodes at x2
+  function net(p, x1, ysIn, x2, ysOut, cls, off = []){
+    const g = U.svg('g', { class: 'net ' + cls }, p);
+    ysIn.forEach(a => ysOut.forEach(b => U.svg('line', { x1, y1: a, x2, y2: b }, g)));
+    ysIn.forEach(a => U.svg('circle', { cx: x1, cy: a, r: 6 }, g));
+    ysOut.forEach((b, k) => U.svg('circle', { cx: x2, cy: b, r: 6, class: off.includes(k) ? 'off' : '' }, g));
+    return g;
+  }
+  const spread = (n, y0, y1) => Array.from({ length: n }, (_, k) => y0 + (k + .5) * (y1 - y0) / n);
+  const lbl = (p, x, y, s, extra = '') => U.text(p, x, y, s, 'font:600 19px var(--f-mono);' + extra, { 'text-anchor': 'middle' });
+
+  function build(ctx){
+    const sv = ctx.q('#bsvg'); sv.innerHTML = '';
+    const df = U.svg('defs', {}, sv);
+    const mk = U.svg('marker', { id: 'barr', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, df);
+    U.svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--blue-soft)' }, mk);
+    const arrow = (x1, y1, x2, y2) => U.svg('line', { x1, y1, x2, y2, stroke: 'var(--blue-soft)', 'stroke-width': 3, 'marker-end': 'url(#barr)' }, sv);
+    // input / output labels and the arrows of the flow
+    lbl(sv, IN_X + 12, TOP - 22, 'token', 'font-family:var(--f-body);font-size:21px');
+    lbl(sv, IN_X + 12, TOP + 196, '1152', 'fill:var(--muted)');
+    lbl(sv, OUT_X + 12, TOP - 22, 'out', 'font-family:var(--f-body);font-size:21px');
+    lbl(sv, OUT_X + 12, TOP + 196, '× 28', 'fill:var(--muted)');
+    arrow(IN_X + 30, MID, BX[0] - 4, MID);
+    for (let i = 0; i < 3; i++) arrow(BX[i] + BW + 2, MID, BX[i + 1] - 4, MID);
+    arrow(BX[3] + BW + 2, MID, OUT_X - 6, MID);
+    // context chips: noise level into Modulate, prompt into Cross-attention
+    const chip = (x, w, s) => { U.svg('rect', { x: x - w / 2, y: 0, width: w, height: 42, rx: 21, fill: '#fff', stroke: 'var(--line)', 'stroke-width': 2 }, sv); U.text(sv, x, 28, s, 'font:500 20px var(--f-body)', { 'text-anchor': 'middle' }); arrow(x, 42, x, BY - 4); };
+    chip(BX[0] + 175, 230, 'noise level t');
+    chip(BX[2] + 230, 250, '“a glass corgi …”');
+    STAGES.forEach((st, i) => {
+      const x0 = BX[i], g = U.svg('g', { class: 'blk blk' + i }, sv);
+      U.svg('rect', { x: x0, y: BY, width: BW, height: BH, rx: 20, fill: '#fff', stroke: 'var(--line)', 'stroke-width': 2, class: 'blkbox' }, g);
+      U.text(g, x0 + BW / 2, BY + 34, st.name, 'font:700 24px var(--f-disp)', { 'text-anchor': 'middle' });
+      U.text(g, x0 + BW / 2, BY + BH + 36, st.f, 'font:600 21px var(--f-mono);fill:var(--accent-deep)', { 'text-anchor': 'middle', class: 'sfx', opacity: 0 });
+      if (i === 0){   // element-wise: LN(x) × (1+s) + b
+        const col = (cx, cls, fill, seed, head, stagger) => { const c = U.svg('g', { class: 'mc ' + cls }, g), r = U.rng(seed);
+          for (let k = 0; k < 8; k++) U.svg('rect', { x: cx - 10, y: TOP + k * 21, width: 20, height: 17, rx: 3, fill, style: `--o:${(.35 + .65 * r()).toFixed(2)}` + (stagger ? `;transition-delay:${k * 110}ms` : '') }, c);
+          lbl(g, cx, TOP - 14, head); return c; };
+        col(x0 + 72, 'm-ln', 'var(--blue-mid)', 31, 'LN(x)');
+        col(x0 + 132, 'm-sb', 'var(--accent)', 32, '1+s');
+        col(x0 + 190, 'm-sb', 'var(--alt)', 33, 'b');
+        col(x0 + 252, 'm-res', 'var(--alt)', 34, 'x̂', true);
+        [[x0 + 102, '×'], [x0 + 161, '+'], [x0 + 221, '=']].forEach(([x, s]) => U.text(g, x, MID + 9, s, 'font:700 26px var(--f-mono);fill:var(--ink)', { 'text-anchor': 'middle' }));
+        lbl(g, x0 + 161, BY + BH - 24, 'shared table · no linear', 'font-size:20px;fill:var(--muted)');
+      } else if (i === 1){   // Q, K, V networks → attention map → W_o network
+        [['W_q', 44], ['W_k', 128], ['W_v', 212]].forEach(([n, dx]) => { net(g, x0 + dx + 6, spread(3, 118, 178), x0 + dx + 58, spread(3, 118, 178), 's-qkv'); lbl(g, x0 + dx + 32, 200, n); });
+        const m = U.svg('g', { class: 'amap s-map' }, g), r = U.rng(8);
+        for (let k = 0; k < 36; k++) U.svg('rect', { x: x0 + 103 + (k % 6) * 19, y: 214 + Math.floor(k / 6) * 19, width: 17, height: 17, rx: 3, fill: 'var(--blue-mid)', style: `--o:${(.12 + .88 * Math.pow(r(), 2)).toFixed(2)};transition-delay:${(k % 6 + Math.floor(k / 6)) * 60}ms` }, m);
+        lbl(g, x0 + 160, 350, 'softmax(QKᵀ)', 'font-size:20px');
+        net(g, x0 + 134, spread(3, 366, 424), x0 + 186, spread(3, 366, 424), 's-o'); lbl(g, x0 + 160, 448, 'W_o');
+      } else if (i === 2){   // W_q on the token, W_kv on the words, attention lines, W_o
+        net(g, x0 + 50, spread(3, 118, 178), x0 + 102, spread(3, 118, 178), 'c-q'); lbl(g, x0 + 76, 200, 'W_q');
+        ['glass', 'corgi', 'river'].forEach((w, k) => { U.svg('rect', { x: x0 + 180, y: 120 + k * 30, width: 92, height: 26, rx: 13, fill: 'var(--glue-pale)', stroke: 'var(--glue)' }, g); U.text(g, x0 + 226, 139 + k * 30, w, 'font:500 20px var(--f-body)', { 'text-anchor': 'middle' }); });
+        net(g, x0 + 200, spread(3, 214, 262), x0 + 252, spread(3, 214, 262), 'c-q'); lbl(g, x0 + 226, 286, 'W_kv');
+        const al = U.svg('g', { class: 'alines c-att' }, g);
+        [[6, 306], [2, 332], [3.5, 358]].forEach(([w, y]) => { U.svg('line', { x1: x0 + 84, y1: 332, x2: x0 + 226, y2: y, stroke: 'var(--blue-mid)', style: `--w:${w}` }, al); U.svg('circle', { cx: x0 + 226, cy: y, r: 6, fill: 'var(--blue-mid)' }, al); });
+        U.svg('circle', { cx: x0 + 84, cy: 332, r: 8, fill: 'var(--blue-mid)' }, al);
+        lbl(g, x0 + 160, 386, 'attention to words', 'font-size:20px');
+        net(g, x0 + 134, spread(3, 398, 442), x0 + 186, spread(3, 398, 442), 'c-o'); lbl(g, x0 + 160, 466, 'W_o');
+      } else {   // 4 → 8 → 4 network: W₁, GELU (some units off), W₂
+        const yIn = spread(4, 160, 420), yH = spread(8, 138, 452), off = [1, 4, 6];
+        net(g, x0 + 66, yIn, x0 + 160, yH, 'f-1');
+        const h = U.svg('g', { class: 'net f-h' }, g);
+        yH.forEach((y, k) => U.svg('circle', { cx: x0 + 160, cy: y, r: 8, class: off.includes(k) ? 'off' : '' }, h));
+        net(g, x0 + 160, yH, x0 + 254, yIn, 'f-2', []);
+        lbl(g, x0 + 110, BY + BH - 6, 'W₁'); lbl(g, x0 + 160, BY + 60, 'GELU', 'font-size:20px;fill:var(--muted)'); lbl(g, x0 + 210, BY + BH - 6, 'W₂');
+      }
+    });
+    // the travelling token vector
+    tok = U.svg('g', {}, sv); cells = [];
+    for (let k = 0; k < 8; k++) cells.push(U.svg('rect', { x: 0, y: k * 21, width: 24, height: 17, rx: 3 }, tok));
+  }
+  function place(x, instant){ tok.style.transition = instant ? 'none' : 'transform .6s var(--ease), opacity .3s'; tok.style.transform = `translate(${x}px,${TOP}px)`; }
+  function paint(k){ const r = U.rng(20 + k); cells.forEach(c => { c.setAttribute('fill', COLS[k]); c.setAttribute('opacity', (.35 + .65 * r()).toFixed(2)); }); }
+  function mark(ctx, i, sel, state){ ctx.qa(`.blk${i} ${sel}`).forEach(e => { e.classList.toggle('fire', state === 'fire'); e.classList.toggle('done', state === 'done'); }); }
+  function box(ctx, cur){ ctx.qa('.blkbox').forEach((b, i) => { b.setAttribute('stroke', i === cur ? 'var(--accent)' : 'var(--line)'); b.setAttribute('stroke-width', i === cur ? 4 : 2); b.setAttribute('fill', i === cur ? '#FFF8F0' : '#fff'); }); }
+  // final state of step s, no animation (entry, back steps, jumps)
+  function settle(ctx, s){
+    STAGES.forEach((st, i) => { st.parts.forEach(([sel]) => mark(ctx, i, sel, i < s ? 'done' : '')); ctx.q(`.blk${i} .sfx`).setAttribute('opacity', i < s ? 1 : 0); });
+    box(ctx, s >= 1 && s <= 4 ? s - 1 : -1);
+    place(s === 0 ? IN_X : s === 5 ? OUT_X : exit(s - 1), true); paint(Math.min(s, 4)); tok.style.opacity = 1;
+  }
+  Deck.on('block', {
+    enter(ctx){ build(ctx); },
+    step(ctx, s, prev){
+      const my = ++gen;   // a later step cancels the pending callbacks of this one
+      const later = (fn, ms) => ctx.after(() => { if (my === gen) fn(); }, ms);
+      ctx.q('#bTag').textContent = s === 0 ? 'input' : s === 5 ? 'output' : STAGES[s - 1].tag;
+      ctx.q('#bCap').textContent = s === 0 ? CAP0 : s === 5 ? 'Same shape out. Repeated 28 times per step, 14 steps per image.' : STAGES[s - 1].cap;
+      if (prev < 0 || s !== prev + 1){ settle(ctx, s); return; }
+      settle(ctx, s - 1);
+      if (s === 5){ box(ctx, -1); place(OUT_X); return; }
+      const i = s - 1, parts = STAGES[i].parts, end = 600 + Math.max(...parts.map(p => p[1] + p[2])) + 150;
+      box(ctx, i); place(entry(i));
+      later(() => { tok.style.opacity = .12; }, 600);   // the vector is now inside the block
+      parts.forEach(([sel, at, dur]) => { later(() => mark(ctx, i, sel, 'fire'), 600 + at); later(() => mark(ctx, i, sel, 'done'), 600 + at + dur); });
+      later(() => { place(exit(i), true); paint(s); void tok.getBBox(); tok.style.transition = 'opacity .4s'; tok.style.opacity = 1; ctx.q(`.blk${i} .sfx`).setAttribute('opacity', 1); }, end);
+    },
+  });
+})();
+
+/* ===================== Slide 4: inside one linear (bar tween, CSS state) ===================== */
+(() => {
+  const X = [0.42, -1.13, 0.88, 2.71, -0.35, 0.07, -1.92, 1.31, -0.66, 0.24, 1.58, -0.94, 0.51, -2.18, 0.96, -0.12];
+  const GRID = [0, .5, 1, 1.5, 2, 3, 4, 6];
+  const amax = Math.max(...X.map(Math.abs));
+  const e4m3 = v => { const e = Math.floor(Math.log2(v)), m = Math.round(v / 2 ** e * 8) / 8; return m * 2 ** e; };
+  const S = e4m3(amax / 6);
+  const QI = X.map(x => { const a = Math.abs(x) / S; let bi = 0; GRID.forEach((g, i) => { if (Math.abs(g - a) < Math.abs(GRID[bi] - a)) bi = i; }); return { i: bi, sign: x < 0 }; });
+  const XQ = QI.map(q => (q.sign ? -1 : 1) * GRID[q.i] * S);
+  const Z0 = 220, PX = 66, BX = i => 80 + i * 90;
+  let bars = [], cur = X.slice(), tw = null;
+  const FX = [
+    'x: 16 activations in bf16 = <span class="k">32 bytes</span>',
+    `① largest magnitude: amax = <span class="k">${amax.toFixed(2)}</span>`,
+    `② scale s = amax / 6, stored as one e4m3 byte = <span class="k">${S}</span> (plus one fp32 per tensor)`,
+    '③ each xᵢ / s snaps to the nearest of <span class="k">0 ½ 1 1½ 2 3 4 6</span>',
+    '④ 16 × 4-bit codes + 1 scale byte = <span class="k">9 bytes</span> (3.6× less)',
+    '⑤ tensor cores, block by block: <span class="k">y = Σ s_x·s_w·Σ q_x·q_w</span>',
+  ];
+  function drawBars(){ bars.forEach((b, i) => { const v = cur[i]; b.setAttribute('y', v >= 0 ? Z0 - v * PX : Z0); b.setAttribute('height', Math.max(1, Math.abs(v) * PX)); }); }
+  // step 0: the four blocks with their linears; FFN W₁ (centre 1455, 262) is the one we open
+  function mini(ctx){
+    const sv = ctx.q('#lmini'); sv.innerHTML = '';
+    U.text(sv, 840, 60, 'Every orange box is a linear: quantize its input, then an FP4 GEMM.', 'font:600 27px var(--f-body)', { 'text-anchor': 'middle' });
+    const B = [['Modulate', []], ['Self-attention', ['W_q', 'W_k', 'W_v', 'W_o']], ['Cross-attention', ['W_q', 'W_kv', 'W_o']], ['Feed-forward', ['W₁', 'GELU', 'W₂']]];
+    B.forEach(([n, chips], i) => {
+      const x0 = 60 + i * 410;
+      U.svg('rect', { x: x0, y: 120, width: 330, height: 520, rx: 22, fill: '#fff', stroke: 'var(--line)', 'stroke-width': 2 }, sv);
+      U.text(sv, x0 + 165, 166, n, 'font:700 28px var(--f-disp)', { 'text-anchor': 'middle' });
+      if (!chips.length) U.text(sv, x0 + 165, 380, 'element-wise only', 'font:500 22px var(--f-body);fill:var(--muted)', { 'text-anchor': 'middle' });
+      chips.forEach((c, k) => {
+        const y = 222 + k * 96, lin = c !== 'GELU', hot = i === 3 && k === 0;
+        U.svg('rect', { x: x0 + 50, y, width: 230, height: 80, rx: 12, fill: lin ? 'var(--accent-pale)' : 'var(--glue-pale)', stroke: hot ? 'var(--accent-deep)' : lin ? 'var(--accent)' : 'var(--glue)', 'stroke-width': hot ? 5 : 2, class: hot ? 'hotlin' : '' }, sv);
+        U.text(sv, x0 + 165, y + 38, c, 'font:700 26px var(--f-mono)', { 'text-anchor': 'middle' });
+        if (lin) U.text(sv, x0 + 165, y + 66, 'quant → FP4 GEMM', 'font:500 20px var(--f-body);fill:var(--muted)', { 'text-anchor': 'middle' });
+      });
+    });
+    U.text(sv, 1455, 690, 'zoom in ↑', 'font:700 24px var(--f-body);fill:var(--accent-deep)', { 'text-anchor': 'middle' });
+  }
+  Deck.on('linear', {
+    enter(ctx){
+      mini(ctx);
+      const sv = ctx.q('#lsvg'); sv.innerHTML = '';
+      U.svg('line', { x1: 40, x2: 1530, y1: Z0, y2: Z0, stroke: 'var(--ink)', 'stroke-width': 2 }, sv);
+      const gl = U.svg('g', { id: 'lgrid', opacity: 0, style: 'transition:opacity .6s' }, sv);
+      GRID.slice(1).forEach(g => [1, -1].forEach(sg => {
+        const y = Z0 - sg * g * S * PX;
+        U.svg('line', { x1: 40, x2: 1530, y1: y, y2: y, stroke: 'var(--accent)', 'stroke-dasharray': '6 7', 'stroke-width': 1.5, opacity: .7 }, gl);
+        if (sg > 0 && [1, 2, 4, 6].includes(g)) U.text(gl, 1540, y + 7, g + 's', 'font:600 19px var(--f-mono);fill:var(--accent-deep)');
+      }));
+      const am = U.svg('g', { id: 'lamax', opacity: 0, style: 'transition:opacity .6s' }, sv);
+      U.svg('line', { x1: 40, x2: 1530, y1: Z0 - amax * PX, y2: Z0 - amax * PX, stroke: 'var(--bad)', 'stroke-width': 3 }, am);
+      U.text(am, 44, Z0 - amax * PX - 10, 'amax', 'font:600 20px var(--f-mono);fill:var(--bad)');
+      bars = X.map((x, i) => U.svg('rect', { x: BX(i), width: 56, rx: 6, fill: 'var(--blue-mid)', style: 'transition:fill .4s' }, sv));
+      X.forEach((x, i) => U.text(sv, BX(i) + 28, 455, x.toFixed(2), 'font:500 20px var(--f-mono);fill:var(--muted)', { 'text-anchor': 'middle' }));
+      cur = X.slice(); drawBars();
+      const cd = ctx.q('#lcodes'); cd.innerHTML = '';
+      QI.forEach(q => { const sp = document.createElement('span'); sp.textContent = ((q.sign ? 8 : 0) | q.i).toString(16).toUpperCase(); cd.appendChild(sp); });
+      const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = 'scale: 1 byte'; cd.appendChild(sc);
+      ctx.raf(() => { if (!tw) return; const k = Math.min(1, (performance.now() - tw.t0) / 700); cur = tw.from.map((v, i) => U.lerp(v, tw.to[i], U.ease(k))); drawBars(); if (k >= 1) tw = null; });
+    },
+    step(ctx, st, pst){
+      // step 0 = architecture view, step 1 = zoom into W₁; the math steps follow, so math step s = st - 1
+      ctx.q('#lmini').classList.toggle('zoom', st >= 1);
+      ctx.q('#lcard').classList.toggle('small', st < 1);
+      const s = Math.max(0, st - 1), prev = pst < 0 ? -1 : Math.max(0, pst - 1);
+      ctx.q('#lfx').innerHTML = FX[s];
+      ctx.q('#lamax').setAttribute('opacity', s >= 1 && s <= 2 ? 1 : 0);
+      ctx.q('#lgrid').setAttribute('opacity', s >= 2 ? 1 : 0);
+      const to = s >= 3 ? XQ : X;
+      if (prev < 0){ cur = to.slice(); drawBars(); tw = null; } else tw = { from: cur.slice(), to, t0: performance.now() };
+      bars.forEach(b => b.setAttribute('fill', s >= 3 ? 'var(--accent)' : 'var(--blue-mid)'));
+      ctx.qa('#lcodes span').forEach((e, i) => { e.classList.toggle('on', s >= 4); e.style.transitionDelay = (s >= 4 && prev >= 0 && prev < 4 ? i * 40 : 0) + 'ms'; });
+    },
+  });
+})();
+
+/* ===================== Slide 5: memory hierarchy (SVG path tokens §5.2) ===================== */
+(() => {
+  const MODES = { torchao: { us: 89.1, gbs: 1086 }, ours: { us: 39.1, gbs: 2475 } };
+  const KI = [['PixArt, K 1152', 17.1, 10.5], ['PixArt fc2, K 4608', 89.1, 39.1], ['FLUX, K 3072', 66.0, 28.8]];
+  const CAP = [
+    'fc2 at 1024 px: its input X (75 MB bf16) was just written by GELU and still sits in L2.',
+    'torchao compiled: 89 µs, about DRAM speed (1.1 TB/s).',
+    'Ours: one read, codes and scales written in GEMM tile order. 39 µs, 2.5 TB/s: faster than DRAM.',
+    'Faster than DRAM because of fusion: X never leaves the chip between GELU and the quantize.',
+    'Every shape and model: 1.6–2.3× faster, bit-exact to torchao eager.',
+  ];
+  let mode = null, flowT = 0, toks = [], PU, PD, shown = false;
+  Deck.on('mem', {
+    enter(ctx){
+      const sv = ctx.q('#msvg'); sv.innerHTML = '';
+      const lvl = (y, h, a, b, fill, stroke) => { U.svg('rect', { x: 0, y, width: 1000, height: h, rx: 16, fill, stroke, 'stroke-width': 2.5 }, sv); U.text(sv, 26, y + 38, a, 'font:700 27px var(--f-disp)'); U.text(sv, 26, y + 70, b, 'font:400 21px var(--f-body);fill:var(--muted)'); };
+      lvl(0, 150, 'SMs', 'registers + tensor cores', '#fff', 'var(--line)');
+      for (let i = 0; i < 6; i++){ const x = 330 + i * 110; U.svg('rect', { x, y: 22, width: 96, height: 106, rx: 10, fill: 'var(--blue-pale)', stroke: 'var(--blue-soft)', 'stroke-width': 2 }, sv); U.text(sv, x + 48, 62, 'SM', 'font:600 20px var(--f-mono)', { 'text-anchor': 'middle' }); U.svg('rect', { x: x + 14, y: 80, width: 68, height: 32, rx: 6, fill: 'var(--accent-pale)', stroke: 'var(--accent)' }, sv); U.text(sv, x + 48, 103, 'TC', 'font:600 18px var(--f-mono)', { 'text-anchor': 'middle' }); }
+      lvl(200, 130, 'L2 cache', 'on chip, large', 'var(--ok-pale)', 'var(--ok)');
+      lvl(380, 110, 'DRAM', 'measured 1.1 TB/s', 'var(--glue-pale)', 'var(--glue)');
+      U.svg('rect', { x: 730, y: 230, width: 250, height: 70, rx: 10, fill: '#fff', stroke: 'var(--blue-mid)', 'stroke-width': 2.5 }, sv);
+      U.text(sv, 855, 274, 'X  bf16  75 MB', 'font:600 22px var(--f-mono)', { 'text-anchor': 'middle' });
+      U.svg('rect', { x: 400, y: 236, width: 270, height: 58, rx: 10, fill: 'var(--accent-pale)', stroke: 'var(--accent)', 'stroke-width': 2.5 }, sv);
+      U.text(sv, 535, 272, 'FP4  21 MB', 'font:600 22px var(--f-mono)', { 'text-anchor': 'middle' });
+      const md = U.svg('defs', {}, sv);
+      [['marr', 'var(--blue-soft)'], ['marr2', 'var(--accent)']].forEach(([id, c]) => { const m = U.svg('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, md); U.svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m); });
+      const up = U.svg('path', { d: 'M820 230 C820 180 760 170 760 132', fill: 'none', stroke: 'var(--blue-soft)', 'stroke-width': 3, 'stroke-dasharray': '7 7', 'marker-end': 'url(#marr)' }, sv);
+      const dn = U.svg('path', { d: 'M600 132 C600 180 560 190 560 236', fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-dasharray': '7 7', 'marker-end': 'url(#marr2)' }, sv);
+      const sample = p => { const L = p.getTotalLength(); return Array.from({ length: 201 }, (_, i) => p.getPointAtLength(i / 200 * L)); };
+      PU = sample(up); PD = sample(dn);
+      const tg = U.svg('g', {}, sv); toks = [];
+      for (let i = 0; i < 10; i++){ const e = U.svg('rect', { x: -12, y: -8, width: 24, height: 16, rx: 3, fill: 'var(--blue-mid)', opacity: 0 }, tg); e._up = null; toks.push(e); }
+      // right panel: speed bars (GB/s) and kernel-alone bars
+      const R = U.svg('g', { id: 'mgbs', opacity: 0, style: 'transition:opacity .5s' }, sv);
+      U.text(R, 1060, 30, 'Quantize speed, GB/s', 'font:700 24px var(--f-disp)');
+      const gx = v => 1060 + v / 2600 * 600;
+      [['torchao', 1086, 'var(--glue)', 70], ['ours', 2475, 'var(--accent)', 140]].forEach(([n, v, c, y]) => {
+        U.text(R, 1060, y - 6, n, 'font:600 20px var(--f-body)');
+        U.svg('rect', { x: 1060, y, width: 0, height: 36, rx: 8, fill: c, class: 'gb', 'data-w': gx(v) - 1060, 'data-id': n, style: 'transition:width .9s var(--ease)' }, R);
+        U.text(R, gx(v) - 10, y + 26, v + '', 'font:600 20px var(--f-mono);fill:#fff', { 'text-anchor': 'end', class: 'gbl', 'data-id': n, opacity: 0 });
+      });
+      U.svg('line', { x1: gx(1107), x2: gx(1107), y1: 52, y2: 196, stroke: 'var(--bad)', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, R);
+      U.text(R, gx(1107) + 8, 214, 'DRAM roof 1107', 'font:600 18px var(--f-mono);fill:var(--bad)');
+      const K = U.svg('g', { id: 'mki', opacity: 0, style: 'transition:opacity .6s' }, sv);
+      U.text(K, 1060, 280, 'Kernel alone, µs (lower is better)', 'font:700 24px var(--f-disp)');
+      KI.forEach(([nm, ta, cu], j) => {
+        const y = 310 + j * 62;
+        U.text(K, 1060, y + 18, nm, 'font:500 20px var(--f-body)');
+        U.svg('rect', { x: 1060, y: y + 26, width: 300, height: 12, rx: 4, fill: 'var(--glue)' }, K);
+        U.svg('rect', { x: 1060, y: y + 40, width: 300 * cu / ta, height: 12, rx: 4, fill: 'var(--accent)' }, K);
+        U.text(K, 1380, y + 46, (ta / cu).toFixed(1) + '× ✓', 'font:700 22px var(--f-mono);fill:var(--ok)');
+      });
+      U.text(K, 1060, 512, 'grey torchao · orange ours · ✓ bit-exact vs eager','font:500 20px var(--f-body);fill:var(--muted)');
+      // why it beats the DRAM roof (evidence: profile kernel names and the L2-resident flag in the roofline JSON)
+      const W = U.svg('g', { id: 'mwhy', opacity: 0, style: 'transition:opacity .5s' }, sv);
+      [['①', 'Inductor fuses the amax into the GELU kernel that writes X.'],
+       ['②', 'Our single kernel reads X right after, while it is still in L2.'],
+       ['③', 'It writes codes + scales in GEMM tile order: no extra layout pass.']].forEach(([n, s], k) => {
+        U.text(W, 14, 532 + k * 30, n, 'font:700 22px var(--f-body);fill:var(--accent-deep)');
+        U.text(W, 46, 532 + k * 30, s, 'font:500 22px var(--f-body);fill:var(--ink)'); });
+      U.text(W, 26, 318, 'all 168 quantize inputs fit (96 MB)', 'font:600 20px var(--f-body);fill:var(--ok)');
+      shown = false; mode = null;
+      ctx.raf((t, dt) => {
+        if (mode){
+          const period = MODES[mode].us * 40;   // 1 µs of kernel time = 40 ms on screen
+          flowT = (flowT + dt) % period;
+          const f = flowT / period;
+          toks.forEach((e, i) => {
+            const fi = (f + i / toks.length) % 1, onUp = fi < .5;
+            const p = (onUp ? PU : PD)[Math.round((onUp ? fi * 2 : (fi - .5) * 2) * 200)];
+            e.setAttribute('transform', `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`);
+            if (e._up !== onUp){ e._up = onUp; e.setAttribute('fill', onUp ? 'var(--blue-mid)' : 'var(--accent)'); e.setAttribute('width', onUp ? 24 : 7); e.setAttribute('x', onUp ? -12 : -3.5); }
+          });
+          if (!shown){ toks.forEach(e => e.setAttribute('opacity', 1)); shown = true; }
+        } else if (shown){ toks.forEach(e => e.setAttribute('opacity', 0)); shown = false; }
+      });
+    },
+    step(ctx, s){
+      mode = s === 1 ? 'torchao' : s >= 2 ? 'ours' : null;
+      ctx.q('#mgbs').setAttribute('opacity', s >= 1 ? 1 : 0);
+      ctx.qa('.gb').forEach(b => { const on = (b.dataset.id === 'torchao' && s >= 1) || (b.dataset.id === 'ours' && s >= 2); b.setAttribute('width', on ? b.dataset.w : 0); });
+      ctx.qa('.gbl').forEach(b => b.setAttribute('opacity', (b.dataset.id === 'torchao' && s >= 1) || (b.dataset.id === 'ours' && s >= 2) ? 1 : 0));
+      ctx.q('#mwhy').setAttribute('opacity', s >= 3 ? 1 : 0);
+      ctx.q('#mki').setAttribute('opacity', s >= 4 ? 1 : 0);
+      ctx.q('#mTag').textContent = ['layout', 'torchao', 'ours', 'why', 'all shapes'][s];
+      ctx.q('#mCap').textContent = CAP[s];
+    },
+  });
+})();
+
+/* ===================== Slide 6: popped and replaced (camera §5.3 + swap §5.5) ===================== */
+(() => {
+  const VW = 1680, VH = 600;
+  const Z = [
+    { box: null, tag: 'one block', cap: 'Stock torchao: about 3 quantize kernels before every linear (2217 vs 1387 kernels per forward).' },
+    { box: null, tag: '① kernel', cap: 'Pop: ~3 torchao kernels per linear. In: our fused quantize op. Stock 75.1 ms; ours in Triton 71.3 ms; ours in CUDA 67.2 ms.' },
+    { box: [0, 20, 1000, 380], tag: '② Q/K/V', cap: 'Pop: three quantizes of the same input. In: one shared quantize, one GEMM.' },
+    { box: [420, 20, 1290, 580], tag: '③ text', cap: 'Pop: 300 padded text tokens and masked attention. In: real tokens only, cuDNN.' },
+    { box: [0, 200, 1000, 560], tag: '④ attention', cap: 'Pop: bf16 flash attention. In: Sage2 (INT8 QKᵀ, FP8 PV).' },
+    { box: null, tag: '⑤ result', cap: 'Pills: ms each change saves, removed one at a time from the final stack. Green: kept bf16 for quality. "ours" is our quantize op, in CUDA.' },
+  ];
+  // placed in free space: region header rows, the gap under attention, the bottom margin of each region
+  const PILLS = [[1400, 400, 'CUDA kernel vs Triton kernel −3.2 ms'], [396, 50, 'shared quant −1.1 ms'], [945, 50, 'trim −2.4 ms'], [840, 556, 'cuDNN −1.7 ms'], [280, 556, 'Sage2 −24.0 ms'], [840, 279, 'bf16 K/V +0.7 ms', 'costly']];
+  let cam;
+  const box = (p, x, y, w, h, cls, a, b, extra = {}) => { const g = U.svg('g', Object.assign({ class: cls }, extra), p); U.svg('rect', { x, y, width: w, height: h, rx: 10 }, g); U.text(g, x + w / 2, b ? y + h / 2 - 3 : y + h / 2 + 8, a, 'font:600 22px var(--f-body)', { 'text-anchor': 'middle' }); if (b) U.text(g, x + w / 2, y + h / 2 + 22, b, 'font:500 20px var(--f-mono);fill:var(--muted)', { 'text-anchor': 'middle' }); return g; };
+  const qchip = (p, x, y, h, n) => { const g = U.svg('g', {}, p);
+    // torchao: about 3 kernel launches per quantize (profile: 2217 vs 1387 kernels per forward for 286 linears)
+    const o = U.svg('g', { class: 'swp qold in qo' }, g);
+    for (let k = 0; k < 3; k++) U.svg('rect', { x: x + k * 21, y, width: 17, height: h, rx: 5 }, o);
+    U.text(o, x + 78, y + h / 2 + 7, '3', 'font:700 21px var(--f-mono);fill:var(--muted)', { 'text-anchor': 'middle' });
+    const nw = U.svg('g', { class: 'swp qnew wait qn' }, g); U.svg('rect', { x, y, width: 88, height: h, rx: 8 }, nw); U.text(nw, x + 44, y + h / 2 + 7, n || 'ours', 'font:600 18px var(--f-mono)', { 'text-anchor': 'middle' }); };
+  function build(ctx){
+    const sv = ctx.q('#asvg'); sv.innerHTML = '';
+    [[20, 'Self-attention', 520], [580, 'Cross-attention', 520], [1140, 'Feed-forward', 520]].forEach(([x, n, w]) => { U.svg('rect', { x, y: 20, width: w, height: 560, rx: 18, class: 'region' }, sv); U.text(sv, x + 22, 56, n, 'font:700 25px var(--f-disp);fill:var(--blue)'); });
+    // self attention
+    const sep = U.svg('g', { class: 'swp in', id: 'qkvSep' }, sv);
+    ['W_q', 'W_k', 'W_v'].forEach((w, i) => { const y = 80 + i * 62; qchip(sep, 50, y, 50); box(sep, 150, y, 360, 50, 'lin', 'GEMM ' + w); });
+    const cat = U.svg('g', { class: 'swp wait', id: 'qkvCat' }, sv);
+    qchip(cat, 50, 80, 174, 'ours×1'); box(cat, 150, 80, 360, 174, 'lin', 'one GEMM', '[W_q|W_k|W_v]');
+    const sd = U.svg('g', {}, sv);
+    box(U.svg('g', { class: 'swp in', id: 'sd1a' }, sd), 50, 290, 460, 100, 'att', 'flash attention', 'bf16');
+    box(U.svg('g', { class: 'swp wait', id: 'sd1b' }, sd), 50, 290, 460, 100, 'att', 'Sage2 attention', 'INT8 QKᵀ · FP8 PV');
+    qchip(sv, 50, 430, 50); box(sv, 150, 430, 360, 50, 'lin', 'GEMM W_o');
+    // cross attention
+    qchip(sv, 610, 80, 50); box(sv, 710, 80, 360, 50, 'lin', 'GEMM W_q');
+    // the prompt (bold word chips) and its 300 T5 slots: 28 real tokens (from the saved mask), 272 padding.
+    // Slot colours follow the words, split roughly by word length (the exact SentencePiece pieces are not shown).
+    const WORDS = 'Color photo of a corgi made of transparent glass, standing on the riverside in Yosemite National Park.'.split(' ');
+    const WC = ['#2A63C9', '#F28C28', '#0E7C61', '#6B4BB8', '#C93C3C'];
+    const tg = U.svg('g', { id: 'tokGrid' }, sv);
+    // rows are packed tight (28 px pitch) so the gap above W_kv can hold the step-5 'bf16 K/V' pill
+    let wx = 612, wy = 136;
+    WORDS.forEach((w, k) => { const ww = w.length * 10.2 + 14; if (wx + ww > 1072){ wx = 612; wy += 28; }
+      U.svg('rect', { x: wx, y: wy, width: ww, height: 25, rx: 5, fill: WC[k % 5], opacity: .18 }, tg);
+      U.text(tg, wx + ww / 2, wy + 19, w, `font:700 18px var(--f-body);fill:${WC[k % 5]}`, { 'text-anchor': 'middle' }); wx += ww + 4; });
+    const share = WORDS.map(w => w.length), tot = share.reduce((a, b) => a + b, 0);
+    const slotColor = []; WORDS.forEach((w, k) => { const n = Math.max(1, Math.round(28 * w.length / tot)); for (let j = 0; j < n; j++) slotColor.push(WC[k % 5]); });
+    while (slotColor.length > 28) slotColor.pop(); while (slotColor.length < 28) slotColor.push(WC[(WORDS.length - 1) % 5]);
+    // the 300 slots as one bar drawn to scale: 28 real slots (coloured) then 272 padding slots (grey).
+    // Trim = cut after slot 32 (the profile shows 32 keys: 28 real + 4 pad), so K and V keep 32 rows instead of 300.
+    const SW = 460 / 300, KEEP = 32, CUT = 612 + KEEP * SW;
+    slotColor.forEach((c, i) => U.svg('rect', { x: 612 + i * SW, y: 224, width: SW, height: 26, fill: c }, tg));
+    U.svg('rect', { x: 612 + 28 * SW, y: 224, width: (KEEP - 28) * SW, height: 26, fill: '#C8CFDD' }, tg);
+    const pad = U.svg('g', { id: 'tokPad', class: 'swp in' }, sv);
+    U.svg('rect', { x: CUT, y: 224, width: 460 - KEEP * SW, height: 26, fill: '#C8CFDD' }, pad);
+    U.text(pad, CUT + 205, 243, '272 padding slots', 'font:600 18px var(--f-body);fill:var(--muted)', { 'text-anchor': 'middle' });
+    const cut = U.svg('g', { id: 'tokCut', class: 'swp wait' }, sv);
+    U.svg('line', { x1: CUT, x2: CUT, y1: 216, y2: 258, stroke: 'var(--bad)', 'stroke-width': 3, 'stroke-dasharray': '5 4' }, cut);
+    U.text(cut, CUT + 14, 244, '✂ cut here: 268 padding slots removed', 'font:700 19px var(--f-body);fill:var(--bad)');
+    U.text(sv, 840, 284, '', 'font:600 20px var(--f-mono);fill:var(--muted)', { 'text-anchor': 'middle', id: 'tokLbl' });
+    qchip(sv, 610, 300, 50); box(sv, 710, 300, 360, 50, 'lin', 'GEMM W_kv', null, { id: 'kvBox' });
+    const s2 = U.svg('g', {}, sv);
+    box(U.svg('g', { class: 'swp in', id: 'sd2a' }, s2), 610, 375, 460, 80, 'att', 'masked attention', '300 keys');
+    box(U.svg('g', { class: 'swp wait', id: 'sd2b' }, s2), 610, 375, 460, 80, 'att', 'cuDNN attention', 'real keys only');
+    qchip(sv, 610, 480, 50); box(sv, 710, 480, 360, 50, 'lin', 'GEMM W_o');
+    // feed-forward
+    qchip(sv, 1170, 90, 70); box(sv, 1270, 90, 360, 70, 'lin', 'GEMM W₁', '1152 → 4608');
+    box(sv, 1170, 190, 460, 50, 'glue', 'GELU');
+    qchip(sv, 1170, 270, 70); box(sv, 1270, 270, 360, 70, 'lin', 'GEMM W₂', '4608 → 1152');
+    const pg = U.svg('g', { id: 'pills', class: 'swp wait' }, sv);
+    PILLS.forEach(([x, y, t, k]) => { const g = U.svg('g', { class: 'pill ' + (k || '') }, pg); const w = t.length * 12 + 30; U.svg('rect', { x: x - w / 2, y: y - 17, width: w, height: 34, rx: 17 }, g); U.text(g, x, y + 7, t, '', { 'text-anchor': 'middle' }); });
+    // what the CUDA-vs-Triton pill means: the same quantize op written twice
+    [['"ours" = our fused quantize op, written twice:', 'font:600 20px var(--f-body);fill:var(--ink)'], ['Triton version → CUDA version, same output', 'font:500 20px var(--f-body);fill:var(--body)'], ['71.3 → 67.2 ms when swapped alone (−4.1)', 'font:500 20px var(--f-mono);fill:var(--body)'], ['−3.2 ms when removed from the final stack', 'font:500 20px var(--f-mono);fill:var(--body)']]
+      .forEach(([t, st], i) => U.text(pg, 1400, 452 + i * 30, t, st, { 'text-anchor': 'middle' }));
+    cam = Camera(sv, VW, VH);
+  }
+  Deck.on('arch', {
+    enter(ctx){ build(ctx); ctx.raf(() => cam.tick()); },
+    step(ctx, s, prev){
+      const anim = prev >= 0;
+      cam.to(Z[s].box, !anim);
+      ctx.qa('.qo').forEach((o, i) => { o.classList.toggle('out', s >= 1); o.classList.toggle('in', s < 1); });
+      ctx.qa('.qn').forEach(n => { n.classList.toggle('in', s >= 1); n.classList.toggle('wait', s < 1); n.classList.toggle('fresh', s === 1 && anim); });
+      // pop/swap only after the 900 ms camera move settles
+      const doSwaps = () => {
+        swap(ctx, '#qkvSep', '#qkvCat', s >= 2, s === 2 && anim);
+        swap(ctx, '#sd2a', '#sd2b', s >= 3, s === 3 && anim);
+        swap(ctx, '#sd1a', '#sd1b', s >= 4, s === 4 && anim);
+      };
+      if (anim && s > prev && s >= 2 && s <= 4) ctx.after(doSwaps, 900); else doSwaps();
+      // trim: the cut mark appears, the padding part slides off to the right
+      const pd = ctx.q('#tokPad'), ct = ctx.q('#tokCut');
+      pd.classList.toggle('in', s < 3); pd.style.transform = s >= 3 ? 'translateX(90px)' : ''; pd.style.opacity = s >= 3 ? 0 : '';
+      ct.classList.toggle('in', s >= 3); ct.classList.toggle('wait', s < 3);
+      ctx.q('#tokLbl').textContent = s >= 5 ? '' : s >= 3 ? 'K, V: 300 → 32 rows (28 real; 9.4× fewer)' : 'K, V: 300 rows, 272 of them padding';
+      ctx.q('#kvBox').classList.toggle('keep', s >= 5);
+      const pg = ctx.q('#pills'); pg.classList.toggle('in', s >= 5); pg.classList.toggle('wait', s < 5);
+      ctx.q('#aTag').textContent = Z[s].tag; ctx.q('#aCap').textContent = Z[s].cap;
+    },
+  });
+})();
+
+/* ===================== Slide 7b: flash vs Sage2 (memory levels + tile loop; one rAF; CSS state for the mode) ===================== */
+(() => {
+  const TY = j => 120 + j * 100;                 // HBM tile j of K and V (4 tiles stand for the 4096 keys)
+  const SLOT = { K: [610, 150], V: [720, 150] };  // where a tile lands in SRAM
+  const HB = { Q: 60, K: 170, V: 280 };
+  // colour = precision: flash is all blue (bf16); Sage2 turns Q, K purple (INT8) and V orange (FP8)
+  const PAL = { flash: { Q: 'var(--blue-mid)', K: 'var(--blue)', V: '#6F95D8' }, sage: { Q: 'var(--alt)', K: 'var(--alt)', V: 'var(--accent)' } };
+  const COL = PAL.flash, tint = { Q: [], K: [], V: [] };
+  let tcBox, chips = [];
+  const TILE_MS = { flash: 1000, sage: 1000 * 21.3 / 30.5 };   // scaled by the measured kernel time per forward
+  const CAP = [
+    ['flash', 'Never writes the 4096 × 4096 score matrix: K, V tiles stream through on-chip memory.'],
+    ['flash', 'One tile at a time: S = QKᵀ, an online softmax, then O += P·V. All products in bf16.'],
+    ['Sage2', 'Same loop. Q, K in INT8 (K smoothed), P, V in FP8. Padded to d = 128: ~11% fewer bytes; the win is 8-bit math.'],
+    ['in the model', 'Main kernel 30.5 → 21.3 ms per forward. Step 59.4 → 35.8 ms: only ~9 of the 23.6 ms is the kernel itself.'],
+  ];
+  const MATH = [
+    '',
+    'S = QᵢKⱼᵀ/√d · m′ = max(m, rowmax S) · P = e^(S−m′) · l′ = l·e^(m−m′) + ΣP · O ← O·e^(m−m′) + P·Vⱼ · O/l',
+    'Q̂ = int8(Q/δ_Q) · K̂ = int8((K − mean K)/δ_K) · S = δ_Q δ_K·Q̂K̂ᵀ · O ← … + fp8(P)·fp8(Vⱼ), FP22 → FP32',
+    'Kernel error 0.038 vs 0.0023 rel. L2 (isolated, random inputs); images stay inside the noise floor: bf16 + Sage2 vs bf16 eager is LPIPS 0.093, below the bf16 eager noise floor of 0.126, 512 px.',
+  ];
+  let mode = 'flash', run = false, t = 0, lastLit = -1, fly, ops, ofill, tileLbl;
+  function build(ctx){
+    const sv = ctx.q('#fsvg'); sv.innerHTML = '';
+    tint.Q = []; tint.K = []; tint.V = []; chips = [];   // rebuilt on every slide entry
+    const df = U.svg('defs', {}, sv), mk = U.svg('marker', { id: 'farr', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, df);
+    U.svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--blue-soft)' }, mk);
+    const box = (x, y, w, h, n, sub, fill, stroke) => { const r = U.svg('rect', { x, y, width: w, height: h, rx: 18, fill, stroke, 'stroke-width': 2.5 }, sv); U.text(sv, x + 20, y + 34, n, 'font:700 25px var(--f-disp)'); U.text(sv, x + 20, y + 60, sub, 'font:500 20px var(--f-body);fill:var(--muted)'); return r; };
+    box(20, 0, 360, 580, 'HBM (DRAM)', 'all 4096 tokens', 'var(--glue-pale)', 'var(--glue)');
+    box(470, 0, 380, 580, 'on-chip SRAM', 'one query block + one K, V tile', 'var(--ok-pale)', 'var(--ok)');
+    tcBox = box(930, 0, 400, 580, 'tensor cores', 'S tile lives in registers', 'var(--blue-pale)', 'var(--blue-mid)');
+    box(1400, 0, 270, 580, 'output O', 'fp32 accumulator', '#fff', 'var(--line)');
+    // tensors in HBM (scaled to half width in 8-bit mode)
+    Object.entries(HB).forEach(([n, x]) => {
+      U.text(sv, x + 30, 108, n, 'font:700 24px var(--f-mono)', { 'text-anchor': 'middle' });
+      U.text(sv, x + 30, 86, 'bf16', 'font:700 18px var(--f-mono)', { 'text-anchor': 'middle', id: 'dt' + n });
+      const g = U.svg('g', { class: 'hw hbm' }, sv);
+      for (let j = 0; j < 4; j++) tint[n].push(U.svg('rect', { x, y: TY(j), width: 60, height: 94, rx: 6, fill: COL[n], opacity: .55 + .1 * j }, g));
+    });
+    U.text(sv, 200, 548, '', 'font:600 21px var(--f-mono);fill:var(--ink)', { 'text-anchor': 'middle', id: 'fbytes' });
+    // SRAM: the resident query block and the two tile slots
+    [['Qᵢ', 500], ['Kⱼ', SLOT.K[0]], ['Vⱼ', SLOT.V[0]]].forEach(([n, x]) => { U.text(sv, x + 30, 140, n, 'font:700 22px var(--f-mono)', { 'text-anchor': 'middle' }); U.svg('rect', { x, y: 150, width: 60, height: 94, rx: 6, fill: 'none', stroke: 'var(--ok)', 'stroke-dasharray': '5 4', 'stroke-width': 2 }, sv); });
+    tint.Q.push(U.svg('rect', { x: 500, y: 150, width: 60, height: 94, rx: 6, fill: COL.Q, class: 'hw hbm' }, sv));
+    U.text(sv, 660, 330, 'no 4096 × 4096', 'font:600 21px var(--f-body);fill:var(--ok)', { 'text-anchor': 'middle' });
+    U.text(sv, 660, 358, 'matrix is ever stored', 'font:600 21px var(--f-body);fill:var(--ok)', { 'text-anchor': 'middle' });
+    tileLbl = U.text(sv, 660, 420, '', 'font:600 22px var(--f-mono);fill:var(--ink)', { 'text-anchor': 'middle' });
+    // tensor-core operations with a precision chip each
+    ops = [['S = Qᵢ Kⱼᵀ', 'op1'], ['online softmax (fp32)', 'op2'], ['O += P · Vⱼ', 'op3']].map(([n, id], k) => {
+      const y = 90 + k * 140, g = U.svg('g', {}, sv);
+      const r = U.svg('rect', { x: 950, y, width: 360, height: 110, rx: 14, fill: '#fff', stroke: 'var(--blue-mid)', 'stroke-width': 2.5 }, g);
+      U.text(g, 970, y + 46, n, 'font:700 24px var(--f-mono)');
+      if (k !== 1){ const cr = U.svg('rect', { x: 970, y: y + 62, width: 170, height: 34, rx: 17, fill: 'var(--blue-pale)' }, g); const ct = U.text(g, 1055, y + 86, 'bf16 × bf16', 'font:700 19px var(--f-mono);fill:var(--blue)', { 'text-anchor': 'middle', id: id + 'p' }); chips[k] = { r: cr, t: ct }; }
+      return r;
+    });
+    const sm = U.svg('g', { id: 'fsmooth', opacity: 0, style: 'transition:opacity .5s' }, sv);
+    U.svg('rect', { x: 950, y: 500, width: 360, height: 60, rx: 12, fill: 'var(--alt-pale)', stroke: 'var(--alt)', 'stroke-width': 2 }, sm);
+    U.text(sm, 1130, 538, 'K ← K − mean(K) · scales δ', 'font:600 20px var(--f-mono);fill:var(--alt)', { 'text-anchor': 'middle' });
+    // output accumulator fills one quarter per tile
+    U.svg('rect', { x: 1440, y: 110, width: 190, height: 400, rx: 10, fill: 'none', stroke: 'var(--ok)', 'stroke-width': 2.5 }, sv);
+    ofill = U.svg('rect', { x: 1440, y: 510, width: 190, height: 0, rx: 10, fill: 'var(--ok)', opacity: .85 }, sv);
+    // arrows between levels
+    [[390, 200, 466], [860, 200, 946], [1320, 300, 1436]].forEach(([x1, y, x2]) => U.svg('line', { x1, y1: y, x2, y2: y, stroke: 'var(--blue-soft)', 'stroke-width': 4, 'marker-end': 'url(#farr)' }, sv));
+    U.text(sv, 428, 186, 'load', 'font:600 19px var(--f-body);fill:var(--muted)', { 'text-anchor': 'middle' });
+    // the two tiles in flight
+    fly = ['K', 'V'].map(n => { const r = U.svg('rect', { x: 0, y: 0, width: 60, height: 94, rx: 6, fill: COL[n], class: 'hw', opacity: 0 }, sv); tint[n].push(r); return r; });
+  }
+  function render(){
+    const T = TILE_MS[mode], cyc = 4 * T + 600, tc = run ? t % cyc : 0, j = Math.min(3, Math.floor(tc / T)), f = tc >= 4 * T ? 1 : (tc % T) / T;
+    const half = mode === 'sage';
+    ['K', 'V'].forEach((n, i) => {
+      const k = Math.min(1, f / .35), x = U.lerp(HB[n], SLOT[n][0], U.ease(k)), y = U.lerp(TY(j), SLOT[n][1], U.ease(k));
+      fly[i].setAttribute('x', x.toFixed(1)); fly[i].setAttribute('y', y.toFixed(1)); fly[i].setAttribute('opacity', run ? 1 : 0);
+    });
+    const lit = !run ? -1 : f < .35 ? -1 : f < .55 ? 0 : f < .75 ? 1 : 2;
+    if (lit !== lastLit){ ops.forEach((r, k) => r.setAttribute('fill', k === lit ? (half ? 'var(--alt-pale)' : 'var(--blue-pale)') : '#fff')); lastLit = lit; }
+    const done = !run ? 0 : tc >= 4 * T ? 4 : j + (f >= .75 ? (f - .75) / .25 : 0);
+    ofill.setAttribute('height', (done / 4 * 400).toFixed(1)); ofill.setAttribute('y', (510 - done / 4 * 400).toFixed(1));
+    tileLbl.textContent = run ? `K, V tile ${Math.min(4, j + 1)} / 4` : '';
+  }
+  Deck.on('attn', {
+    enter(ctx){ build(ctx); t = 0; lastLit = -1; ctx.raf((_, dt) => { if (run) t += dt; render(); }); },
+    step(ctx, s){
+      run = s >= 1; mode = s >= 2 ? 'sage' : 'flash'; t = 0; lastLit = -1;
+      const half = mode === 'sage';
+      ctx.qa('.hbm').forEach(g => g.classList.toggle('half', half)); fly.forEach(r => r.classList.toggle('half', half));
+      ctx.q('#op1p').textContent = half ? 'INT8 × INT8' : 'bf16 × bf16';
+      ctx.q('#op3p').textContent = half ? 'FP8 × FP8' : 'bf16 × bf16';
+      ctx.q('#fbytes').textContent = half ? '8-bit, d 72→128: 128 B/row' : 'bf16, d 72: 144 B/row';
+      ctx.q('#fsmooth').setAttribute('opacity', half ? 1 : 0);
+      // colour = precision: blue bf16, purple INT8, orange FP8
+      ['Q', 'K', 'V'].forEach(n => tint[n].forEach(r => r.setAttribute('fill', PAL[mode][n])));
+      const DT = { flash: { Q: 'bf16', K: 'bf16', V: 'bf16' }, sage: { Q: 'INT8', K: 'INT8', V: 'FP8' } };
+      ['Q', 'K', 'V'].forEach(n => { const e = ctx.q('#dt' + n); e.textContent = DT[mode][n]; e.style.fill = PAL[mode][n]; });
+      tcBox.setAttribute('fill', half ? 'var(--alt-pale)' : 'var(--blue-pale)'); tcBox.setAttribute('stroke', half ? 'var(--alt)' : 'var(--blue-mid)');
+      ops.forEach(r => r.setAttribute('stroke', half ? 'var(--alt)' : 'var(--blue-mid)'));
+      const CH = half ? { 0: ['var(--alt-pale)', 'var(--alt)'], 2: ['var(--accent-pale)', 'var(--accent-deep)'] } : { 0: ['var(--blue-pale)', 'var(--blue)'], 2: ['var(--blue-pale)', 'var(--blue)'] };
+      [0, 2].forEach(k => { chips[k].r.setAttribute('fill', CH[k][0]); chips[k].t.style.fill = CH[k][1]; });
+      const tg = ctx.q('#fTag'); tg.className = 'tag'; tg.style.background = s === 3 ? 'var(--ok-pale)' : half ? 'var(--alt-pale)' : 'var(--blue-pale)'; tg.style.color = s === 3 ? 'var(--ok)' : half ? 'var(--alt)' : 'var(--blue)';
+      ctx.q('#fTag').textContent = CAP[s][0]; ctx.q('#fCap').textContent = CAP[s][1]; ctx.q('#fMath').textContent = MATH[s];
+    },
+  });
+})();
+
+/* ===================== Slide 8: race (player §5.4): progress tracks are the main visual ===================== */
+(() => {
+  const LANES = [
+    { name: 'bf16', ms: 101.4, key: 'bf16', run: '🐢', x: 'baseline' },
+    { name: 'stock NVFP4', ms: 75.1, key: 'stock', run: '🐈', x: '1.35×' },
+    { name: 'ours', ms: 35.8, key: 'ours', run: '🐇', x: '2.83×' },
+  ];
+  const STEPS = 14, BF_DUR = 9000, DUR = BF_DUR + 900, PID = 7;
+  let pl = null;
+  function ladder(ctx){
+    const sv = ctx.q('#wsvg'); sv.innerHTML = '';
+    U.text(sv, 0, 22, 'Where the 39 ms came from, one lever at a time (same compile + CUDA Graph for every bar)', 'font:700 22px var(--f-disp)');
+    const L = [['stock', 75.07], ['+ module', 71.27], ['+ CUDA', 67.19], ['+ Q/K/V', 66.59], ['+ concat', 67.10], ['+ select.', 67.69], ['+ trim', 61.19], ['+ cuDNN', 59.80], ['+ Sage2', 35.79]];
+    const H = 54, Y0 = 118, sc = v => v / 80 * H, W = 120, G = 58;
+    L.forEach(([n, v], i) => {
+      const pv = i ? L[i - 1][1] : 0, lo = i ? Math.min(v, pv) : 0, hi = i ? Math.max(v, pv) : v, x = 20 + i * (W + G);
+      const c = !i ? 'var(--glue)' : v <= pv ? 'var(--ok)' : 'var(--bad)';
+      const g = U.svg('g', { class: 'wb', style: `opacity:0;transition:opacity .4s ${i * 80}ms` }, sv);
+      if (i) U.svg('rect', { x, y: Y0 - sc(lo), width: W, height: sc(lo), rx: 4, fill: '#DCE2EE' }, g);
+      U.svg('rect', { x, y: Y0 - sc(hi), width: W, height: Math.max(3, sc(hi - lo)), rx: 4, fill: c }, g);
+      U.text(g, x + W / 2, Y0 - sc(Math.max(hi, i ? pv : v)) - 8, v.toFixed(1), 'font:600 18px var(--f-mono)', { 'text-anchor': 'middle' });
+      U.text(g, x + W / 2, Y0 + 22, n, 'font:600 18px var(--f-body)', { 'text-anchor': 'middle' });
+    });
+  }
+  Deck.on('race', {
+    enter(ctx){
+      const noise = U.noiseURL(3, 80);
+      ctx.qa('.lane').forEach((ln, li) => {
+        const L = LANES[li];
+        ln.innerHTML = `<div class="nm"><b>${L.name}</b></div>
+          <div class="sq"><img src="${noise}" alt="Gaussian noise input"></div>
+          <div class="trk"><div class="bar"><div></div></div><div class="ticks">${'<i></i>'.repeat(STEPS)}</div>
+            <div class="run">${L.run}</div><div class="spd"><b>${L.ms} ms</b> per step · <span class="st">0 / 14 steps</span></div></div>
+          <div class="sq out"><img src="${noise}" alt=""><img class="im" alt="generated image" src="${IMG[`${L.key}_${PID}`]}"></div>
+          <div class="meta"><b class="el">…</b><span class="badge">${L.x}</span></div>`;
+        L.bar = ln.querySelector('.bar div'); L.run_ = ln.querySelector('.run'); L.im = ln.querySelector('.im');
+        L.el = ln.querySelector('.el'); L.st = ln.querySelector('.st'); L.badge = ln.querySelector('.badge');
+      });
+      pl = Deck.player(ctx, ctx.q('#racePl'), {
+        dur: DUR, auto: true,   // the race runs every time the slide is entered; no play button
+        render: t => LANES.forEach(L => {
+          const k = Math.min(1, t / (BF_DUR * L.ms / 101.4)), done = k >= 1;   // time-scaled from measured step times
+          const stp = Math.min(STEPS, Math.floor(k * STEPS)), q = U.out3(k);
+          L.bar.style.transform = `scaleX(${k.toFixed(4)})`;
+          L.run_.style.left = (k * 744).toFixed(1) + 'px';   // track 800 px minus the icon width: stays inside the track
+          L.st.textContent = `${stp} / 14 steps`;
+          L.im.style.opacity = q.toFixed(3);
+          L.im.style.filter = done ? 'none' : `blur(${((1 - q) * 6).toFixed(2)}px)`;
+          L.el.textContent = done ? (STEPS * L.ms / 1000).toFixed(2) + ' s' : '…';
+          L.badge.classList.toggle('show', done);
+        }),
+      });
+      ladder(ctx);
+    },
+    step(ctx, s, prev){
+      ctx.qa('#wsvg .wb').forEach(g => g.style.opacity = s >= 1 ? 1 : 0);
+    },
+  });
+})();
+
+/* ===================== Slide 8b: gallery + speed/quality trade-off ===================== */
+(() => {
+  const ROWS = [   // [label, detail, image key, ms, step shown]
+    ['bf16', 'reference · 101.4 ms', 'bf16', 101.4, 0],
+    ['fp8 + levers', '44.4 ms · LPIPS 0.27', 'fp8L', 44.4, 0],
+    ['stock NVFP4', '75.1 ms · LPIPS 0.57', 'stock', 75.1, 1],
+    ['ours', '35.8 ms · LPIPS 0.53', 'ours', 35.8, 1],
+  ];
+  const PROMPTS = [7, 0, 4, 13, 10];
+  // every measured 1024 px point: step ms (CUDA Graph), LPIPS to bf16 eager (20 prompts x 2 seeds), label, colour, label side
+  const PTS = [
+    [101.4, .157, 'bf16', 'var(--glue)', 'left'], [68.0, .165, 'bf16 + levers', 'var(--blue-soft)', 'left'],
+    [78.3, .268, 'fp8', 'var(--blue-mid)', 'right'], [44.4, .269, 'fp8 + levers', 'var(--blue)', 'right'],
+    [75.1, .571, 'stock NVFP4', 'var(--bad)', 'right'], [35.3, .567, 'ours, no selective', 'var(--accent-pale)', 'above'],
+    [35.8, .528, 'ours', 'var(--accent)', 'right'],
+  ];
+  // plot area x 86..440: leaves a gap between the rotated y title and the tick labels
+  const X = ms => 86 + (ms - 30) / 80 * 354, Y = l => 600 - (l - .1) / .55 * 500;
+  Deck.on('gal', {
+    enter(ctx){
+      ctx.q('#gallery').innerHTML = ROWS.map(([n, d, key, ms, st]) =>
+        `<div class="grow ${key === 'bf16' ? 'ref' : ''}" ${st ? `data-s="${st}"` : ''}><div class="gl"><b>${n}</b><span>${d}</span><div class="sp" style="width:${(ms / 101.4 * 200).toFixed(0)}px;background:${key === 'ours' ? 'var(--accent)' : key === 'stock' ? 'var(--bad)' : key === 'fp8L' ? 'var(--blue)' : 'var(--glue)'}"></div></div>`
+        + PROMPTS.map(p => `<img src="${IMG[`${key}_${p}`]}" alt="${n}, prompt ${p}">`).join('') + '</div>').join('');
+      // enlarged view of the corgi (prompt 7, seed 0): per-image LPIPS from quality/round2_1024/rows.jsonl
+      const F = [['big_bf16', 'bf16', 'the reference'], ['big_ours', 'ours', 'LPIPS 0.42 to bf16'], ['diff_ours', '|ours − bf16|', 'bright = different'], ['diff_stock', '|stock − bf16|', 'LPIPS 0.57 to bf16']];
+      ctx.q('#bigcmp').innerHTML = F.map(([k, n, d]) => `<figure><figcaption>${n}<span>${d}</span></figcaption><img src="${IMG[k]}" alt="${n}"></figure>`).join('')
+        + '<div class="note">Same prompt, same seed. NVFP4 rounding nudges the denoising path, so edges, glass texture and the background shift. <b>LPIPS measures this distance to bf16, not image quality.</b></div>';
+      const sv = ctx.q('#psvg'); sv.innerHTML = '';
+      U.text(sv, 0, 28, 'Speed vs quality, 1024 px', 'font:700 24px var(--f-disp)');
+      [40, 60, 80, 100].forEach(v => { U.svg('line', { x1: X(v), x2: X(v), y1: 100, y2: 600, stroke: 'var(--line)' }, sv); U.text(sv, X(v), 626, v + '', 'font:500 20px var(--f-mono);fill:var(--faint)', { 'text-anchor': 'middle' }); });
+      [.2, .3, .4, .5, .6].forEach(v => { U.svg('line', { x1: 86, x2: 440, y1: Y(v), y2: Y(v), stroke: 'var(--line)' }, sv); U.text(sv, 76, Y(v) + 6, v.toFixed(1), 'font:500 20px var(--f-mono);fill:var(--faint)', { 'text-anchor': 'end' }); });
+      U.text(sv, 263, 660, 'ms per step  (← faster)', 'font:600 19px var(--f-body)', { 'text-anchor': 'middle' });
+      U.text(sv, 20, 350, 'LPIPS to bf16 (↓ closer)', 'font:600 19px var(--f-body)', { 'text-anchor': 'middle', transform: 'rotate(-90 20 350)' });
+      const g = U.svg('g', { id: 'pp', opacity: 0, style: 'transition:opacity .5s' }, sv);
+      PTS.forEach(([ms, l, n, c, side]) => {
+        const cx = X(ms), cy = Y(l);
+        U.svg('circle', { cx, cy, r: 11, fill: c, stroke: n.startsWith('ours') ? 'var(--accent-deep)' : '#fff', 'stroke-width': 3 }, g);
+        const at = { right: [cx + 16, cy + 6, 'start'], left: [cx - 16, cy + 6, 'end'], above: [cx, cy - 18, 'start'], below: [cx - 8, cy + 32, 'start'] }[side];
+        U.text(g, at[0], at[1], n, 'font:600 18px var(--f-body)', { 'text-anchor': at[2] });
+      });
+      const a = U.svg('g', { id: 'pa', opacity: 0, style: 'transition:opacity .5s' }, sv);
+      U.text(a, 0, 64, 'Ours: the fastest point.', 'font:600 20px var(--f-body);fill:var(--accent-deep)');
+      U.text(a, 0, 88, 'fp8 + levers: the balanced point.', 'font:600 20px var(--f-body);fill:var(--blue)');
+      U.text(a, 0, 690, 'NVFP4 costs quality; selective bf16 cuts it.', 'font:500 19px var(--f-body);fill:var(--body)');
+    },
+    step(ctx, s){
+      ctx.q('#pp').setAttribute('opacity', s >= 2 ? 1 : 0);
+      ctx.q('#pa').setAttribute('opacity', s >= 3 ? 1 : 0);
+    },
+  });
+})();
+
+/* ===================== Slide 9: roofline (CSS state: one step = one point set) ===================== */
+(() => {
+  const PK = { bw: 1.107, bf16: 222.2, fp4: 775.5, att: 149.3 };   // TFLOP/s, TB/s (server peaks_sweep best)
+  const LX0 = Math.log10(20), LX1 = Math.log10(4000), LY0 = Math.log10(20), LY1 = 3;   // 20..4000 FLOP/B, 20..1000 TFLOP/s
+  const X = ai => 90 + (Math.log10(ai) - LX0) / (LX1 - LX0) * 920, Y = t => 630 - (Math.log10(t) - LY0) / (LY1 - LY0) * 530;   // top at y 100, legend above
+  // Points, 1024 px, server. Class points: roofline JSON (profiler kernel time, recorded FLOPs and bytes).
+  // Attention split by kernel: flash (self, 4096 keys), mem-efficient (cross, 300 keys), cuDNN (cross, trimmed to 32 keys), Sage2.
+  // One-linear points: fp4_gemm_shapes.md microbenchmark at the real shape (M = 8192 rows). Whole forward: all FLOPs / CUDA Graph step time.
+  // [AI FLOP/B, TFLOP/s, label, colour, shape, step, label x offset, label y offset, anchor]
+  const P = [
+    [662, 180.7, 'bf16 GEMM 81%', 'var(--glue)', 'c', 1, -22, 7, 'end'],   // left of the point, between the bf16 and attention roofs
+    [2048, 144.9, 'flash self-attn 97%', 'var(--glue)', 's', 1, 0, 40, 'middle'],
+    [1104, 614.0, 'FP4 GEMM 79%', 'var(--accent)', 'c', 2, -32, 7, 'end'],
+    [872, 456, 'Q/K/V split', 'var(--accent)', 't', 2, 16, 34, 'start'],   // below-right: clear of the cat label and the arrow
+    [1016, 585, '', 'var(--accent)', 't', 2, 0, 0, 'start'],
+    [1038, 560, 'Q/K/V cat · W₁', 'var(--accent)', 't', 2, 24, 22, 'start'],
+    [2048, 203.4, 'Sage2 203', 'var(--alt)', 's', 3, -24, 32, 'end'],   // below the bf16 roof line
+    [815, 130.8, 'bf16 131', 'var(--glue)', 'star', 4, 20, 22, 'start'],
+    [708, 176.7, 'stock 177', 'var(--bad)', 'star', 4, -22, 7, 'end'],
+    [760, 362.7, 'ours 363', 'var(--accent)', 'star', 4, 22, 7, 'start'],
+  ];
+  // camera: full chart at the start and for the whole-forward view, zoomed on the crowded region (500..2600 FLOP/B, 120..900 TFLOP/s) in between
+  const FULL = [0, 0, 1044, 700], ZOOM = [400, 76, 660, 442];
+  let cam = null;
+  const shape = (p, k, cx, cy, c) => {
+    const a = { fill: c, stroke: '#fff', 'stroke-width': 3 };
+    if (k === 'c') return U.svg('circle', Object.assign({ cx, cy, r: 13 }, a), p);
+    if (k === 's') return U.svg('rect', Object.assign({ x: cx - 12, y: cy - 12, width: 24, height: 24, rx: 3 }, a), p);
+    if (k === 't') return U.svg('path', Object.assign({ d: `M${cx} ${cy - 13} L${cx + 12} ${cy + 9} L${cx - 12} ${cy + 9} Z` }, a), p);
+    const pts = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 8 : 18, t = Math.PI / 5 * i - Math.PI / 2; return `${(cx + r * Math.cos(t)).toFixed(1)},${(cy + r * Math.sin(t)).toFixed(1)}`; });
+    return U.svg('polygon', Object.assign({ points: pts.join(' ') }, a), p);
+  };
+  Deck.on('roof', {
+    enter(ctx){
+      const sv = ctx.q('#rsvg'); sv.innerHTML = '';
+      { const m = U.svg('marker', { id: 'rarr', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, U.svg('defs', {}, sv)); U.svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'var(--accent)' }, m); }
+      [20, 50, 100, 200, 500, 1000, 2000, 4000].forEach(v => { U.svg('line', { x1: X(v), x2: X(v), y1: 100, y2: 630, stroke: 'var(--line)' }, sv); U.text(sv, X(v), 662, v.toLocaleString(), 'font:500 20px var(--f-mono);fill:var(--faint)', { 'text-anchor': 'middle' }); });
+      [20, 50, 100, 200, 500, 1000].forEach(v => { U.svg('line', { x1: 90, x2: 1010, y1: Y(v), y2: Y(v), stroke: 'var(--line)' }, sv); U.text(sv, 80, Y(v) + 6, v + '', 'font:500 20px var(--f-mono);fill:var(--faint)', { 'text-anchor': 'end' }); });
+      U.text(sv, 550, 694, 'FLOPs per byte moved (log)', 'font:600 20px var(--f-body)', { 'text-anchor': 'middle' });
+      U.text(sv, 22, 360, 'TFLOP/s (log)', 'font:600 20px var(--f-body)', { 'text-anchor': 'middle', transform: 'rotate(-90 22 360)' });
+      // legend: shape = what is measured, colour = which version
+      const lg = U.svg('g', {}, sv);
+      [['c', 'GEMM (class)'], ['t', 'one linear'], ['s', 'attention'], ['star', 'whole forward']].forEach(([k, n], i) => { shape(lg, k, 110 + i * 205, 26, 'var(--ink)'); U.text(lg, 132 + i * 205, 33, n, 'font:600 20px var(--f-body)'); });
+      [['var(--glue)', 'bf16'], ['var(--bad)', 'stock'], ['var(--accent)', 'NVFP4 / ours'], ['var(--alt)', 'Sage2']].forEach(([c, n], i) => { U.svg('rect', { x: 100 + i * 205, y: 46, width: 20, height: 14, rx: 3, fill: c }, lg); U.text(lg, 128 + i * 205, 59, n, 'font:500 19px var(--f-body);fill:var(--muted)'); });
+      // roof = min(bandwidth × intensity, peak)
+      const roof = (peak, c, lbl, dash, lx, ly) => { const ridge = peak / PK.bw; const pts = [[20, PK.bw * 20], [ridge, peak], [4000, peak]].map(([a, t]) => `${X(a).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
+        U.svg('polyline', { points: pts, fill: 'none', stroke: c, 'stroke-width': 3.5, 'stroke-dasharray': dash || '' }, sv);
+        U.text(sv, lx, ly, lbl, `font:700 20px var(--f-body);fill:${c}`, { 'text-anchor': 'end' }); };
+      roof(PK.fp4, 'var(--accent-deep)', 'FP4 roof 775', '', X(700) - 12, Y(PK.fp4) - 12);
+      roof(PK.bf16, 'var(--ink)', 'bf16 GEMM roof 222', '', X(4000), Y(PK.bf16) - 12);
+      roof(PK.att, 'var(--blue)', 'bf16 attention roof 149', '9 7', X(560), Y(PK.att) + 28);
+      const ang = -Math.atan2(Y(PK.bw * 20) - Y(PK.bw * 30), X(30) - X(20)) * 180 / Math.PI;
+      U.text(sv, X(36), Y(PK.bw * 36) - 18, 'DRAM 1.1 TB/s', 'font:600 19px var(--f-body);fill:var(--muted)', { transform: `rotate(${ang.toFixed(1)} ${X(36)} ${Y(PK.bw * 36) - 18})` });
+      const cnt = {};
+      P.forEach(([ai, t, n, c, k, st, dx, dy, anchor]) => {
+        const idx = cnt[st] = (cnt[st] || 0) + 1;   // points of one step appear one after another
+        const g = U.svg('g', { class: 'rp', 'data-st': st, 'data-d': ((idx - 1) * 0.14 + (st > 1 && st < 4 ? 0.7 : 0)).toFixed(2), style: 'opacity:0;transition:opacity .5s ease' }, sv);
+        const cx = X(ai), cy = Y(t);
+        shape(g, k, cx, cy, c);
+        if (n) U.text(g, cx + dx, cy + dy, n, 'font:700 20px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round', { 'text-anchor': anchor });   // white halo keeps labels readable over lines
+      });
+      const arrow = (a, b, st) => U.svg('path', { class: 'rp', 'data-st': st, d: `M${a[0]} ${a[1]} L${b[0]} ${b[1]}`, stroke: 'var(--accent)', 'stroke-width': 3, fill: 'none', 'stroke-dasharray': '7 6', 'marker-end': 'url(#rarr)', 'data-d': '1.3', style: 'opacity:0;transition:opacity .5s ease' }, sv);
+      arrow([X(662) + 6, Y(180.7) - 16], [X(1104) - 10, Y(614) + 18], 2);     // bf16 GEMM → FP4 GEMM
+      arrow([X(2048), Y(144.9) - 16], [X(2048), Y(203.4) + 16], 3);           // flash → Sage2
+      // tick labels that stay readable inside the zoomed window (the real axes are outside it)
+      const zt = U.svg('g', { id: 'zt', style: 'opacity:0;transition:opacity .5s' }, sv), zf = 'font:500 18px var(--f-mono);fill:var(--faint)';
+      [500, 1000, 2000].forEach(v => U.text(zt, X(v), 506, v.toLocaleString(), zf, { 'text-anchor': 'middle' }));
+      [100, 200, 500].forEach(v => U.text(zt, 408, Y(v) - 6, v + '', zf));
+      U.text(zt, 1050, 484, 'FLOPs per byte (log) →', 'font:600 18px var(--f-body);fill:var(--muted)', { 'text-anchor': 'end' });
+      U.text(zt, 408, 102, '↑ TFLOP/s (log)', 'font:600 18px var(--f-body);fill:var(--muted)');
+      // camera: tween the viewBox (zoom in on steps 1 to 3, zoom back out for the whole-forward view)
+      let vb = FULL.slice(), tw = null;
+      const put = () => sv.setAttribute('viewBox', vb.map(v => v.toFixed(1)).join(' '));
+      cam = { to(target, instant){ const same = target.every((v, i) => v === vb[i]); if (same) return; if (instant){ vb = target.slice(); tw = null; put(); } else tw = { from: vb.slice(), to: target, t0: performance.now() }; } };
+      ctx.raf(() => { if (!tw) return; const k = Math.min(1, (performance.now() - tw.t0) / 1100); vb = tw.from.map((v, i) => U.lerp(v, tw.to[i], U.ease(k))); put(); if (k >= 1) tw = null; });
+    },
+    step(ctx, s, prev){
+      // zoom in while the crowded points appear (steps 1 to 3), full chart for the intro and the whole-forward view
+      const zoomed = s >= 1 && s <= 3;
+      cam.to(zoomed ? ZOOM : FULL, prev < 0);
+      ctx.q('#zt').style.opacity = zoomed ? 1 : 0;
+      // the last step is the whole-forward view: only the roofs and the three stars
+      ctx.qa('.rp').forEach(g => { const on = s >= +g.dataset.st && !(s === 4 && +g.dataset.st < 4); g.style.transitionDelay = (on && prev >= 0 ? g.dataset.d : 0) + 's'; g.style.opacity = on ? 1 : 0; });
+      ctx.qa('.rstep').forEach(r => { const k = +r.dataset.k; r.classList.toggle('on', s >= k); r.classList.toggle('cur', s === k); r.classList.toggle('past', s > k); });
+    },
+  });
+})();
+
+/* ===================== Conclusion: fill the image pairs from the embedded 1024 px outputs ===================== */
+Deck.on('decide', { enter(ctx){ ctx.qa('img[data-k]').forEach(i => { i.src = IMG[i.dataset.k]; }); } });
+
+Deck.init();
+</script>
+</body>
+</html>
